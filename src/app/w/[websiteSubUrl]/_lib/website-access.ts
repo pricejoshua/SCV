@@ -1,6 +1,10 @@
 import { cookies } from 'next/headers'
 
-import { householdInviteCookieName, websiteAccessCookieName } from '~/lib/website/cookies'
+import {
+  householdInviteCookieName,
+  websiteAccessCookieName,
+  websiteCookiePath,
+} from '~/lib/website/cookies'
 import { api } from '~/trpc/server'
 
 export { websiteAccessCookieName } from '~/lib/website/cookies'
@@ -52,7 +56,7 @@ export async function grantWebsiteAccess(
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',
-    path: `/w/${websiteSubUrl}`,
+    path: websiteCookiePath(websiteSubUrl),
     maxAge: 60 * 60 * 6,
   })
 

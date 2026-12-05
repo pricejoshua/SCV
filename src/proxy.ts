@@ -4,6 +4,7 @@ import { NextResponse } from 'next/server'
 import { getLocaleFromCountry, type Locale } from '~/lib/locale/locale-detection'
 import { POSTHOG_PROXY_PATH } from '~/lib/observability/config'
 import { reservedWebsiteRootSegmentsSet } from '~/lib/website/reserved-root-segments'
+import { getRootWebsiteSubUrl } from '~/lib/website/root-website'
 import { isVoyagePage } from '~/templates/voyage/site'
 
 // PostHog reverse proxy (see rewrites in next.config.js). Middleware runs before
@@ -80,15 +81,24 @@ const getLegacyWebsiteRedirect = (req: NextRequest): URL | null => {
   return new URL(`/w/${slug}${req.nextUrl.search}`, req.url)
 }
 
-const buildLocaleResponse = (req: NextRequest, locale: Locale): NextResponse => {
+/** Signed-out visitors to `/` see the root wedding; signed-in users keep the dashboard. */
+const getRootWebsiteRewrite = (req: NextRequest): URL | null => {
+  if (req.nextUrl.pathname !== '/') return null
+  const slug = getRootWebsiteSubUrl()
+  if (!slug || getSessionCookie(req)) return null
+  return new URL(`/w/${slug}${req.nextUrl.search}`, req.url)
+}
+
+const buildLocaleResponse = (req: NextRequest, locale: Locale, rewriteUrl?: URL): NextResponse => {
   const requestHeaders = new Headers(req.headers)
   requestHeaders.set('X-Locale', locale)
 
-  const response = NextResponse.next({
+  const init = {
     request: {
       headers: requestHeaders,
     },
-  })
+  }
+  const response = rewriteUrl ? NextResponse.rewrite(rewriteUrl, init) : NextResponse.next(init)
   response.cookies.set('locale', locale, { path: '/', maxAge: 60 * 60 * 24 * 365 })
   return response
 }
@@ -105,7 +115,7 @@ export async function proxy(req: NextRequest) {
       : getLocaleFromCountry(req.headers.get('x-vercel-ip-country'))
 
   if (isPublicPath(pathname)) {
-    return buildLocaleResponse(req, locale)
+    return buildLocaleResponse(req, locale, getRootWebsiteRewrite(req) ?? undefined)
   }
 
   const legacyWebsiteRedirect = getLegacyWebsiteRedirect(req)
