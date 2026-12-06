@@ -20,7 +20,7 @@ export default function RegistrySetup({ setShowRegistrySetup }: RegistrySetupPro
             Share your wish list with guests by linking an existing registry or starting a new one.
           </p>
           <div>
-            <Link href='/registry'>
+            <Link href='/website'>
               <button
                 type='button'
                 className={`${sharedStyles.secondaryButton({
