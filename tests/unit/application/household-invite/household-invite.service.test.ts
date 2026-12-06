@@ -112,6 +112,8 @@ describe('HouseholdInviteService', () => {
       select: {
         id: true,
         weddingId: true,
+        inviteCode: true,
+        inviteCodeExpiresAt: true,
         guests: {
           orderBy: { id: 'asc' },
           take: 1,
@@ -126,6 +128,53 @@ describe('HouseholdInviteService', () => {
         inviteCodeExpiresAt: new Date('2027-06-18T12:00:00.000Z'),
       },
     })
+  })
+
+  it("reuses the household's unexpired invite code so a link already sent keeps working", async () => {
+    const db = createDb()
+    db.household.findFirst.mockResolvedValue({
+      id: 'household-123',
+      weddingId: 'wedding-123',
+      inviteCode: INVITE_CODE,
+      inviteCodeExpiresAt: new Date('2026-09-01T00:00:00.000Z'),
+      guests: [{ firstName: 'Ada', lastName: 'Lovelace' }],
+    })
+    db.website.findFirst.mockResolvedValue({ subUrl: 'harry-and-hermione' })
+    const service = new HouseholdInviteService(db as never)
+
+    const first = await service.generateInviteLink(authz, 'wedding-123', {
+      householdId: 'household-123',
+      baseUrl: 'https://example.com',
+    })
+
+    expect(first.url).toBe(`https://example.com/w/harry-and-hermione/save-the-date/${INVITE_CODE}`)
+    expect(first.expiresAt).toEqual(new Date('2027-06-18T12:00:00.000Z'))
+    expect(db.household.update).toHaveBeenCalledTimes(1)
+    expect(db.household.update).toHaveBeenCalledWith({
+      where: { id: 'household-123' },
+      data: { inviteCodeExpiresAt: new Date('2027-06-18T12:00:00.000Z') },
+    })
+  })
+
+  it("issues a new code when the household's code has expired", async () => {
+    const db = createDb()
+    db.household.findFirst.mockResolvedValue({
+      id: 'household-123',
+      weddingId: 'wedding-123',
+      inviteCode: INVITE_CODE,
+      inviteCodeExpiresAt: new Date('2026-06-18T12:00:00.000Z'),
+      guests: [{ firstName: 'Ada', lastName: 'Lovelace' }],
+    })
+    db.website.findFirst.mockResolvedValue({ subUrl: 'harry-and-hermione' })
+    const service = new HouseholdInviteService(db as never)
+
+    const result = await service.generateInviteLink(authz, 'wedding-123', {
+      householdId: 'household-123',
+      baseUrl: 'https://example.com',
+    })
+
+    expect(result.url).not.toContain(INVITE_CODE)
+    expect(result.url).toMatch(/save-the-date\/al-[a-z0-9]+$/)
   })
 
   it('returns public couple names, date, and venue for a website slug without a code', async () => {
