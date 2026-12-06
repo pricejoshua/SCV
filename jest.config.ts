@@ -10,6 +10,10 @@ const createJestConfig = nextJest({
   dir: './',
 })
 
+// Run in a timezone west of UTC so code that reads stored calendar dates (midnight UTC)
+// with local-time methods shows the previous day and fails its tests.
+process.env.TZ = 'America/Los_Angeles'
+
 const config: Config = {
   clearMocks: true,
   collectCoverage: false, // Disable by default, enable with --coverage flag

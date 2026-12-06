@@ -25,6 +25,7 @@ import {
   SelectValue,
 } from '~/components/ui/select'
 import { Switch } from '~/components/ui/switch'
+import { dateOnlyToLocal } from '~/lib/date-only'
 
 const GUEST_AGE_GROUP = {
   INFANT: 'INFANT',
@@ -355,7 +356,7 @@ export const GuestNameForm = ({
                           </Label>
                           {event.date && (
                             <p className='mt-0.5 text-muted-foreground text-xs'>
-                              {new Date(event.date).toLocaleDateString()}
+                              {dateOnlyToLocal(event.date).toLocaleDateString()}
                             </p>
                           )}
                         </div>

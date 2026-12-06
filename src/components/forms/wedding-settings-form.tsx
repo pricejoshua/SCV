@@ -12,6 +12,7 @@ import { LoadingSpinner } from '~/components/loaders'
 import { Button } from '~/components/ui/button'
 import { Input } from '~/components/ui/input'
 import { Label } from '~/components/ui/label'
+import { dateOnlyToLocal } from '~/lib/date-only'
 import { updateWeddingDetailsSchema } from '~/server/domains/wedding/wedding.validator'
 import { api } from '~/trpc/react'
 
@@ -59,7 +60,9 @@ export default function WeddingSettingsForm({ initialData }: WeddingSettingsForm
     },
   })
 
-  const parsedCeremonyDate = initialData.weddingDate ? new Date(initialData.weddingDate) : null
+  const parsedCeremonyDate = initialData.weddingDate
+    ? dateOnlyToLocal(initialData.weddingDate)
+    : null
   const ceremonyDateLabel =
     parsedCeremonyDate && !Number.isNaN(parsedCeremonyDate.valueOf())
       ? parsedCeremonyDate.toLocaleDateString('en-US', {

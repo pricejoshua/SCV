@@ -17,6 +17,7 @@ import { Label } from '~/components/ui/label'
 import { Popover, PopoverContent, PopoverTrigger } from '~/components/ui/popover'
 import { Switch } from '~/components/ui/switch'
 import { useSession } from '~/lib/auth-client'
+import { localDateToDateOnly } from '~/lib/date-only'
 import { cn } from '~/lib/utils'
 import { createWeddingSchema } from '~/server/domains/wedding/wedding.validator'
 import { api } from '~/trpc/react'
@@ -94,7 +95,7 @@ export default function NamesForm() {
               onSubmit={handleSubmit((data) => {
                 createWedding.mutate({
                   ...data,
-                  weddingDate: weddingDate?.toISOString(), // Convert Date to string
+                  weddingDate: weddingDate ? localDateToDateOnly(weddingDate) : undefined, // yyyy-MM-dd, the day picked
                 })
               })}
               className='space-y-8'
