@@ -63,7 +63,8 @@ describe('AuthenticatedAppShell', () => {
 
     renderShell()
 
-    await waitFor(() => expect(screen.queryByTestId('etta-chat')).not.toBeInTheDocument())
+    // Only the collapsed desktop panel's chat stays mounted; no overlay
+    await waitFor(() => expect(screen.getAllByTestId('etta-chat')).toHaveLength(1))
     expect(screen.queryByRole('dialog', { name: 'Etta AI assistant' })).not.toBeInTheDocument()
     // The desktop preference is left alone
     expect(localStorage.getItem('etta-panel-open')).toBe('true')
@@ -120,7 +121,9 @@ describe('AuthenticatedAppShell', () => {
     await waitFor(() => expect(screen.getAllByTestId('etta-chat')).toHaveLength(2))
     fireEvent.click(screen.getByRole('button', { name: 'Toggle Etta' }))
 
-    await waitFor(() => expect(screen.queryByTestId('etta-chat')).not.toBeInTheDocument())
+    // Collapsed to the rail; the desktop chat stays mounted so the conversation survives
+    await screen.findByRole('button', { name: 'Expand Etta panel' })
+    expect(screen.getAllByTestId('etta-chat')).toHaveLength(1)
     expect(localStorage.getItem('etta-panel-open')).toBe('false')
   })
 
@@ -139,7 +142,21 @@ describe('AuthenticatedAppShell', () => {
 
     renderShell()
 
-    await waitFor(() => expect(screen.queryByTestId('etta-chat')).not.toBeInTheDocument())
+    await screen.findByRole('button', { name: 'Expand Etta panel' })
+    expect(screen.getAllByTestId('etta-chat')).toHaveLength(1)
+  })
+
+  it('expands the collapsed rail again on a large screen', async () => {
+    emulateScreen(false)
+    localStorage.setItem('etta-panel-open', 'false')
+
+    renderShell()
+    fireEvent.click(await screen.findByRole('button', { name: 'Expand Etta panel' }))
+
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Expand Etta panel' })).not.toBeInTheDocument()
+    )
+    expect(localStorage.getItem('etta-panel-open')).toBe('true')
   })
 
   it('passes Etta availability into the chat panel', () => {
