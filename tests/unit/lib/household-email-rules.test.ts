@@ -20,15 +20,15 @@ test('blank secondary email ok', () => {
   ).toBe(false)
 })
 
-test('party needs at least one guest email', () => {
-  const r = createHouseholdSchema.safeParse({
-    guestParty: [
-      { firstName: 'A', email: '', isPrimaryContact: true, invites: {} },
-      { firstName: 'B', email: null, invites: {} },
-    ],
-  })
-  expect(r.success).toBe(false)
-  expect(r.error?.issues[0]?.message).toBe('At least one guest in the party needs an email')
+test('party with no emails at all is allowed', () => {
+  expect(
+    createHouseholdSchema.safeParse({
+      guestParty: [
+        { firstName: 'A', email: '', isPrimaryContact: true, invites: {} },
+        { firstName: 'B', email: null, invites: {} },
+      ],
+    }).success
+  ).toBe(true)
 })
 
 test('CSV import does not require an email', () => {

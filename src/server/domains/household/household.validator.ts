@@ -43,7 +43,7 @@ export const baseHouseholdFields = z.object({
 })
 
 type GuestPartyRuleInput = {
-  guestParty: Array<{ isTagAlong?: boolean; isPrimaryContact?: boolean; email?: string | null }>
+  guestParty: Array<{ isTagAlong?: boolean; isPrimaryContact?: boolean }>
 }
 
 /** Exactly one non-tag-along guest must be the primary contact */
@@ -55,15 +55,6 @@ export const primaryContactRule = {
   path: ['guestParty'],
 }
 
-/** At least one guest in the party must have an email */
-export const hasPartyEmail = (data: GuestPartyRuleInput) =>
-  data.guestParty.some((guest) => !!guest.email)
-
-export const partyEmailRule = {
-  message: 'At least one guest in the party needs an email',
-  path: ['guestParty'],
-}
-
 const householdWithGuestsFields = baseHouseholdFields.extend({
   guestParty: z.array(guestPartyInputSchema).min(1, 'At least one guest is required'),
 })
@@ -71,15 +62,7 @@ const householdWithGuestsFields = baseHouseholdFields.extend({
 /**
  * Schema for creating a household (manual add form)
  */
-export const createHouseholdSchema = householdWithGuestsFields
-  .refine(hasOnePrimaryContact, primaryContactRule)
-  .refine(hasPartyEmail, partyEmailRule)
-
-/**
- * CSV-imported household: the email rule is not enforced here, since one
- * email-less row would otherwise reject the whole import.
- */
-export const importedHouseholdSchema = householdWithGuestsFields.refine(
+export const createHouseholdSchema = householdWithGuestsFields.refine(
   hasOnePrimaryContact,
   primaryContactRule
 )
@@ -95,7 +78,6 @@ export const updateHouseholdSchema = baseHouseholdFields
     gifts: z.array(giftInputSchema),
   })
   .refine(hasOnePrimaryContact, primaryContactRule)
-  .refine(hasPartyEmail, partyEmailRule)
 
 /**
  * Schema for deleting a household
@@ -132,7 +114,7 @@ export const householdIdSchema = z.object({
  */
 export const bulkCreateHouseholdsSchema = z.object({
   households: z
-    .array(importedHouseholdSchema)
+    .array(createHouseholdSchema)
     .min(1, 'At least one household is required')
     .max(500, 'Cannot import more than 500 households at once'),
 })
