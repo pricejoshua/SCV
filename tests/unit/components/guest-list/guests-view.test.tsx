@@ -501,11 +501,11 @@ describe('GuestsView', () => {
       expect(mockDashboardInvalidate).toHaveBeenCalled()
     })
 
-    expect(screen.getByText('brooke@example.com')).toBeInTheDocument()
+    expect(screen.getAllByText('brooke@example.com').length).toBeGreaterThan(0)
     fireEvent.click(screen.getByRole('button', { name: 'Close guest details' }))
     fireEvent.click(screen.getByRole('button', { name: 'Discard and close' }))
     fireEvent.click(screen.getByRole('button', { name: /select alex rivera household/i }))
-    expect(screen.getByText('late-success@example.com')).toBeInTheDocument()
+    expect(screen.getAllByText('late-success@example.com').length).toBeGreaterThan(0)
   }, 10000)
 
   it('should keep search/filter and add guest while rendering slim cards', () => {
@@ -641,7 +641,7 @@ describe('GuestsView', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /select alex rivera household/i }))
 
-    expect(screen.getByText('alex@example.com')).toBeInTheDocument()
+    expect(screen.getAllByText('alex@example.com').length).toBeGreaterThan(0)
     expect(screen.queryByRole('textbox', { name: 'Email' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Edit Contact & Address' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Edit Notes' })).toBeInTheDocument()
@@ -914,7 +914,7 @@ describe('GuestsView', () => {
     })
 
     expect(screen.queryByRole('textbox', { name: 'Email' })).not.toBeInTheDocument()
-    expect(screen.getByText('updated@example.com')).toBeInTheDocument()
+    expect(screen.getAllByText('updated@example.com').length).toBeGreaterThan(0)
     expect(screen.queryByText('Unsaved changes')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument()
   })
@@ -1112,7 +1112,7 @@ describe('GuestsView', () => {
     fireEvent.click(screen.getByRole('button', { name: /select brooke chen household/i }))
 
     expect(screen.queryByRole('textbox', { name: 'Email' })).not.toBeInTheDocument()
-    expect(screen.getByText('brooke@example.com')).toBeInTheDocument()
+    expect(screen.getAllByText('brooke@example.com').length).toBeGreaterThan(0)
   })
 
   it('should show mixed RSVP state in all-events mode for guests with mixed responses', () => {
@@ -1168,7 +1168,7 @@ describe('GuestsView', () => {
     fireEvent.click(screen.getByRole('button', { name: /select alex rivera household/i }))
 
     expect(screen.getByText('Contact & Address')).toBeInTheDocument()
-    expect(screen.getByText('alex@example.com')).toBeInTheDocument()
+    expect(screen.getAllByText('alex@example.com').length).toBeGreaterThan(0)
     expect(screen.getByText('+12025550111')).toBeInTheDocument()
     expect(screen.getByText('123 Main St, Austin, TX, 73301, US')).toBeInTheDocument()
   })

@@ -260,6 +260,51 @@ describe('HouseholdMembersModal', () => {
     })
   })
 
+  it('edits a member email and saves it trimmed', async () => {
+    const onSave = jest.fn().mockResolvedValue(true)
+    renderModal({ onSave })
+
+    fireEvent.change(screen.getByLabelText('Email (member 2)'), {
+      target: { value: '  jane@example.com ' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Save members' }))
+
+    await waitFor(() => {
+      expect(onSave).toHaveBeenCalledWith([
+        defaultMembers[0],
+        { ...defaultMembers[1], email: 'jane@example.com' },
+      ])
+    })
+  })
+
+  it('clearing an email saves null', async () => {
+    const onSave = jest.fn().mockResolvedValue(true)
+    renderModal({
+      onSave,
+      members: [makeMember({ email: 'john@example.com' })],
+    })
+
+    const input = screen.getByLabelText('Email (member 1)')
+    expect(input).toHaveValue('john@example.com')
+    fireEvent.change(input, { target: { value: '' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save members' }))
+
+    await waitFor(() => {
+      expect(onSave).toHaveBeenCalledWith([makeMember({ email: null })])
+    })
+  })
+
+  it('blocks save on an invalid email', () => {
+    renderModal()
+
+    fireEvent.change(screen.getByLabelText('Email (member 1)'), {
+      target: { value: 'not-an-email' },
+    })
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Fix the highlighted email address')
+    expect(screen.getByRole('button', { name: 'Save members' })).toBeDisabled()
+  })
+
   it('preserves edits to multiple members across re-renders and saves them all', async () => {
     const onSave = jest.fn().mockResolvedValue(true)
     // A fresh array reference each render, mirroring the parent recomputing

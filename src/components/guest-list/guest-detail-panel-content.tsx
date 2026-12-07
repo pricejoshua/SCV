@@ -256,6 +256,11 @@ export function GuestDetailPanelContent(props: Readonly<GuestDetailPanelContentP
                     <p className='font-mono text-[0.55rem] text-foreground/55 uppercase tracking-wider'>
                       {(guest.ageGroup ?? 'ADULT').toLowerCase()}
                     </p>
+                    <p
+                      className={`text-xs ${guest.email ? 'text-foreground/65' : 'text-foreground/40 italic'}`}
+                    >
+                      {guest.email ?? 'No email'}
+                    </p>
                   </div>
                   <div className='flex items-center gap-1.5'>
                     {guest.isPrimaryContact ? (

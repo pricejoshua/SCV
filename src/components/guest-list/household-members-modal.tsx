@@ -20,6 +20,7 @@ import {
   SelectValue,
 } from '~/components/ui/select'
 import { AGE_GROUP_OPTIONS, MAX_TAGS_PER_GUEST } from '~/lib/constants'
+import { optionalEmailSchema } from '~/lib/email/optional-email'
 import { api } from '~/trpc/react'
 
 export type HouseholdMemberDraft = {
@@ -40,6 +41,12 @@ type HouseholdMembersModalProps = {
   onOpenChange: (open: boolean) => void
   onSave: (nextMembers: HouseholdMemberDraft[]) => Promise<boolean>
 }
+
+const memberEmailSchema = optionalEmailSchema()
+
+const isInvalidEmail = (email: string | null) => !memberEmailSchema.safeParse(email).success
+
+const normalizeMemberEmail = (email: string | null) => email?.trim() || null
 
 const getMemberName = (member: HouseholdMemberDraft) => {
   const first = member.firstName.trim()
@@ -89,6 +96,10 @@ export function HouseholdMembersModal(props: Readonly<HouseholdMembersModalProps
       )
     ) {
       return 'Each household member must include a first and last name.'
+    }
+
+    if (draftMembers.some((member) => isInvalidEmail(member.email))) {
+      return 'Fix the highlighted email address before saving.'
     }
 
     if (primaryCount !== 1) {
@@ -174,7 +185,7 @@ export function HouseholdMembersModal(props: Readonly<HouseholdMembersModalProps
         <DialogHeader>
           <DialogTitle>Manage Household Members</DialogTitle>
           <DialogDescription>
-            Add, update, or remove people in this household before saving.
+            Add, update, or remove people in this household, including their emails, before saving.
           </DialogDescription>
         </DialogHeader>
 
@@ -217,7 +228,12 @@ export function HouseholdMembersModal(props: Readonly<HouseholdMembersModalProps
 
                 setSaveError(null)
                 setIsSaving(true)
-                const didSave = await onSave(draftMembers)
+                const didSave = await onSave(
+                  draftMembers.map((member) => ({
+                    ...member,
+                    email: normalizeMemberEmail(member.email),
+                  }))
+                )
                 setIsSaving(false)
                 if (didSave) {
                   onOpenChange(false)
@@ -266,6 +282,7 @@ const MemberRow = memo(function MemberRow(props: Readonly<MemberRowProps>) {
 
   const memberName = getMemberName(member)
   const removeDisabled = member.isPrimaryContact && primaryCount < 2
+  const emailInvalid = isInvalidEmail(member.email)
 
   return (
     <div className='rounded-md border border-border/70 p-3'>
@@ -328,6 +345,25 @@ const MemberRow = memo(function MemberRow(props: Readonly<MemberRowProps>) {
             value={member.lastName}
             onChange={(e) => onUpdate(index, { lastName: e.target.value })}
             className='h-9 w-full rounded-md border border-border/70 bg-background px-2.5 text-sm'
+          />
+        </label>
+
+        <label className='space-y-1'>
+          <span className='font-mono text-[0.55rem] text-foreground/55 uppercase tracking-wider'>
+            Email (member {index + 1})
+          </span>
+          <input
+            type='email'
+            inputMode='email'
+            autoComplete='off'
+            placeholder='No email'
+            aria-label={`Email (member ${index + 1})`}
+            aria-invalid={emailInvalid || undefined}
+            value={member.email ?? ''}
+            onChange={(e) => onUpdate(index, { email: e.target.value })}
+            className={`h-9 w-full rounded-md border bg-background px-2.5 text-sm ${
+              emailInvalid ? 'border-destructive' : 'border-border/70'
+            }`}
           />
         </label>
 

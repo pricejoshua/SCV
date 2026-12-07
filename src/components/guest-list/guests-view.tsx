@@ -471,6 +471,21 @@ export default function GuestsView({
                   }
                 })
               )
+              const nextPrimary = nextMembers.find((member) => member.isPrimaryContact)
+              const nextPrimaryEmail = nextPrimary?.email ?? ''
+              const nextPrimaryPhone = normalizePhoneToE164(nextPrimary?.phone) ?? ''
+              setDrawerDraft({
+                ...drawerDraft,
+                email:
+                  drawerDraft.email === drawerBaseline.email ? nextPrimaryEmail : drawerDraft.email,
+                phone:
+                  drawerDraft.phone === drawerBaseline.phone ? nextPrimaryPhone : drawerDraft.phone,
+              })
+              setDrawerBaseline({
+                ...drawerBaseline,
+                email: nextPrimaryEmail,
+                phone: nextPrimaryPhone,
+              })
               toast.success('Household members saved')
               void utils.dashboard.getForActiveWorkspace.invalidate()
               resolve(true)
@@ -483,7 +498,15 @@ export default function GuestsView({
         )
       })
     },
-    [events, selectedCanonicalHousehold, selectedHousehold, updateHouseholdMutation, utils]
+    [
+      drawerBaseline,
+      drawerDraft,
+      events,
+      selectedCanonicalHousehold,
+      selectedHousehold,
+      updateHouseholdMutation,
+      utils,
+    ]
   )
 
   const selectedEvent = useMemo(
