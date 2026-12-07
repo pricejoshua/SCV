@@ -14,7 +14,7 @@ export type HouseholdNote = {
   householdId: string
   weddingId: string
   message: string
-  actorType: 'couple' | 'etta'
+  actorType: 'couple' | 'etta' | 'system'
   createdAt: Date
 }
 
@@ -23,13 +23,26 @@ export type HouseholdNote = {
  * System events are derived at query time from existing tables.
  * Only NOTE entries come from the HouseholdNote table.
  */
+/**
+ * "Invitation sent" is recorded as a HouseholdNote with this actorType + message,
+ * so marking a party as sent needs no schema change. These rows are shown as
+ * INVITATION_SENT entries, never as manual notes.
+ */
+export const INVITATION_SENT_NOTE = { actorType: 'system', message: 'invitation_sent' } as const
+
 export type CommunicationLogEntry =
   | {
-      type: 'INVITATION_SENT'
+      type: 'GUEST_LIST_ADDED'
       message: string
       date: Date
       eventId: string
       eventName: string
+    }
+  | {
+      type: 'INVITATION_SENT'
+      message: string
+      date: Date
+      id: string
     }
   | {
       type: 'RSVP_RECEIVED'

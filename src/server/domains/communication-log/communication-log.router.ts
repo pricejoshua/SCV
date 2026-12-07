@@ -12,6 +12,7 @@ import {
   addNoteSchema,
   deleteNoteSchema,
   getByHouseholdIdSchema,
+  setInvitationSentSchema,
 } from '~/server/domains/communication-log/communication-log.validator'
 
 export const communicationLogRouter = createTRPCRouter({
@@ -44,4 +45,27 @@ export const communicationLogRouter = createTRPCRouter({
     const weddingId = requireActiveWeddingId(ctx.auth.activeWeddingId)
     return communicationLogService.deleteNote(ctx.authz, weddingId, input.noteId)
   }),
+
+  /**
+   * Household IDs marked "invitation sent"
+   */
+  getInvitationSentHouseholdIds: protectedProcedure.query(async ({ ctx }) => {
+    const weddingId = requireActiveWeddingId(ctx.auth.activeWeddingId)
+    return communicationLogService.getInvitationSentHouseholdIds(ctx.authz, weddingId)
+  }),
+
+  /**
+   * Mark one or more parties as sent (or not sent) their invitation
+   */
+  setInvitationSent: protectedProcedure
+    .input(setInvitationSentSchema)
+    .mutation(async ({ ctx, input }) => {
+      const weddingId = requireActiveWeddingId(ctx.auth.activeWeddingId)
+      return communicationLogService.setInvitationSent(
+        ctx.authz,
+        weddingId,
+        input.householdIds,
+        input.sent
+      )
+    }),
 })

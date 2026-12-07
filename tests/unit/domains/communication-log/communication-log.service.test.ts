@@ -24,8 +24,14 @@ const mockFindByHouseholdId = jest.fn()
 const mockCreate = jest.fn()
 const mockDelete = jest.fn()
 const mockBelongsToWedding = jest.fn()
+const mockFindSentIds = jest.fn()
+const mockCreateMarkers = jest.fn()
+const mockDeleteMarkers = jest.fn()
 
 const mockRepository = {
+  findInvitationSentHouseholdIds: mockFindSentIds,
+  createInvitationSentMarkers: mockCreateMarkers,
+  deleteInvitationSentMarkers: mockDeleteMarkers,
   findByHouseholdId: mockFindByHouseholdId,
   create: mockCreate,
   delete: mockDelete,
@@ -36,9 +42,10 @@ const mockRepository = {
 const mockHouseholdFindFirst = jest.fn()
 const mockInvitationFindMany = jest.fn()
 const mockGiftFindMany = jest.fn()
+const mockHouseholdCount = jest.fn()
 
 const mockDb = {
-  household: { findFirst: mockHouseholdFindFirst },
+  household: { findFirst: mockHouseholdFindFirst, count: mockHouseholdCount },
   invitation: { findMany: mockInvitationFindMany },
   gift: { findMany: mockGiftFindMany },
 }
@@ -55,6 +62,68 @@ describe('CommunicationLogService', () => {
     jest.resetAllMocks()
     mockRequirePermission.mockReturnValue(undefined)
     service = new CommunicationLogService(mockRepository as never, mockDb as never)
+  })
+
+  describe('invitation sent', () => {
+    const invitedRow = {
+      eventId: 'event-1',
+      rsvp: 'Invited',
+      invitedAt: new Date('2026-01-01'),
+      submittedAt: null,
+      event: { name: 'Ceremony' },
+      guest: { firstName: 'Jane', lastName: 'Doe' },
+    }
+
+    it('shows a sent marker as INVITATION_SENT and drops "awaiting invitation"', async () => {
+      mockHouseholdFindFirst.mockResolvedValue({ id: 'household-1' })
+      mockGiftFindMany.mockResolvedValue([])
+      mockInvitationFindMany.mockResolvedValue([invitedRow])
+      mockFindByHouseholdId.mockResolvedValue([
+        {
+          id: 'note-1',
+          householdId: 'household-1',
+          weddingId: 'wedding-1',
+          message: 'invitation_sent',
+          actorType: 'system',
+          createdAt: new Date('2026-01-05'),
+        },
+      ])
+
+      const result = await service.getTimelineForHousehold(actorContext, 'wedding-1', 'household-1')
+
+      expect(result.map((e) => e.type)).toEqual(['INVITATION_SENT', 'GUEST_LIST_ADDED'])
+      expect(result[0]?.message).toBe('Invitation sent')
+      expect(result[1]?.message).toBe('Jane Doe added to the Ceremony guest list')
+    })
+
+    it('marks only parties not already marked', async () => {
+      mockHouseholdCount.mockResolvedValue(2)
+      mockFindSentIds.mockResolvedValue(['h1'])
+      mockCreateMarkers.mockResolvedValue(1)
+
+      const result = await service.setInvitationSent(actorContext, 'wedding-1', ['h1', 'h2'], true)
+
+      expect(mockCreateMarkers).toHaveBeenCalledWith('wedding-1', ['h2'])
+      expect(result).toEqual({ updated: 1 })
+    })
+
+    it('rejects households from another wedding', async () => {
+      mockHouseholdCount.mockResolvedValue(1)
+
+      await expect(
+        service.setInvitationSent(actorContext, 'wedding-1', ['h1', 'other'], true)
+      ).rejects.toThrow('Household does not belong to your wedding')
+      expect(mockCreateMarkers).not.toHaveBeenCalled()
+    })
+
+    it('unmarks by deleting markers', async () => {
+      mockHouseholdCount.mockResolvedValue(1)
+      mockDeleteMarkers.mockResolvedValue(1)
+
+      await service.setInvitationSent(actorContext, 'wedding-1', ['h1'], false)
+
+      expect(mockDeleteMarkers).toHaveBeenCalledWith('wedding-1', ['h1'])
+    })
   })
 
   describe('getTimelineForHousehold', () => {
@@ -125,7 +194,7 @@ describe('CommunicationLogService', () => {
       expect(result[0].type).toBe('THANK_YOU_SENT')
       expect(result[1].type).toBe('RSVP_RECEIVED')
       expect(result[2].type).toBe('NOTE')
-      expect(result[3].type).toBe('INVITATION_SENT')
+      expect(result[3].type).toBe('GUEST_LIST_ADDED')
     })
 
     it('includes RSVP_RECEIVED only when submittedAt is set', async () => {
@@ -148,8 +217,10 @@ describe('CommunicationLogService', () => {
       const result = await service.getTimelineForHousehold(actorContext, 'wedding-1', 'household-1')
 
       expect(result).toHaveLength(1)
-      expect(result[0].type).toBe('INVITATION_SENT')
-      expect(result[0].message).toBe('Jane Doe added to the Ceremony guest list, awaiting invitation')
+      expect(result[0].type).toBe('GUEST_LIST_ADDED')
+      expect(result[0].message).toBe(
+        'Jane Doe added to the Ceremony guest list, awaiting invitation'
+      )
     })
 
     it('skips events the guest is not invited to', async () => {

@@ -14,10 +14,14 @@ import { TRPCError } from '@trpc/server'
 import type { AuthzContext } from '~/server/authz/authorization.types'
 import { requirePermission } from '~/server/authz/permission-checker'
 import type { CommunicationLogRepository } from '~/server/domains/communication-log/communication-log.repository'
-import type {
-  CommunicationLogEntry,
-  HouseholdNote,
+import {
+  type CommunicationLogEntry,
+  type HouseholdNote,
+  INVITATION_SENT_NOTE,
 } from '~/server/domains/communication-log/communication-log.types'
+
+const isInvitationSentMarker = (note: HouseholdNote) =>
+  note.actorType === INVITATION_SENT_NOTE.actorType && note.message === INVITATION_SENT_NOTE.message
 
 export class CommunicationLogService {
   constructor(
@@ -56,18 +60,30 @@ export class CommunicationLogService {
 
     const entries: CommunicationLogEntry[] = []
 
+    const sentMarkers = notes.filter(isInvitationSentMarker)
+    for (const marker of sentMarkers) {
+      entries.push({
+        type: 'INVITATION_SENT',
+        message: 'Invitation sent',
+        date: marker.createdAt,
+        id: marker.id,
+      })
+    }
+    const invitationSent = sentMarkers.length > 0
+
     // Manual notes → NOTE entries
     for (const note of notes) {
+      if (isInvitationSentMarker(note)) continue
       entries.push({
         type: 'NOTE',
         message: note.message,
         date: note.createdAt,
         id: note.id,
-        actorType: note.actorType,
+        actorType: note.actorType === 'etta' ? 'etta' : 'couple',
       })
     }
 
-    // Invitations → INVITATION_SENT and RSVP_RECEIVED entries
+    // Invitations → GUEST_LIST_ADDED and RSVP_RECEIVED entries
     for (const inv of invitations) {
       const eventName = inv.event.name
       const guestName = `${inv.guest.firstName} ${inv.guest.lastName}`.trim()
@@ -76,11 +92,11 @@ export class CommunicationLogService {
       if (inv.rsvp === 'Not Invited') continue
 
       entries.push({
-        type: 'INVITATION_SENT',
-        // Nothing records an invite going out, so until the guest RSVPs they're awaiting one.
-        message: inv.submittedAt
-          ? `${guestName} added to the ${eventName} guest list`
-          : `${guestName} added to the ${eventName} guest list, awaiting invitation`,
+        type: 'GUEST_LIST_ADDED',
+        message:
+          inv.submittedAt || invitationSent
+            ? `${guestName} added to the ${eventName} guest list`
+            : `${guestName} added to the ${eventName} guest list, awaiting invitation`,
         date: inv.invitedAt,
         eventId: inv.eventId,
         eventName,
@@ -138,6 +154,47 @@ export class CommunicationLogService {
       message,
       actorType,
     })
+  }
+
+  /**
+   * Household IDs marked "invitation sent"
+   */
+  async getInvitationSentHouseholdIds(ctx: AuthzContext, weddingId: string): Promise<string[]> {
+    requirePermission(ctx, { guest: ['read'] })
+    return this.repository.findInvitationSentHouseholdIds(weddingId)
+  }
+
+  /**
+   * Mark (or unmark) parties as having been sent their invitation
+   */
+  async setInvitationSent(
+    ctx: AuthzContext,
+    weddingId: string,
+    householdIds: string[],
+    sent: boolean
+  ): Promise<{ updated: number }> {
+    requirePermission(ctx, { guest: ['update'] })
+
+    const uniqueIds = [...new Set(householdIds)]
+    const ownedCount = await this.db.household.count({
+      where: { id: { in: uniqueIds }, weddingId },
+    })
+    if (ownedCount !== uniqueIds.length) {
+      throw new TRPCError({
+        code: 'FORBIDDEN',
+        message: 'Household does not belong to your wedding',
+      })
+    }
+
+    if (!sent) {
+      return { updated: await this.repository.deleteInvitationSentMarkers(weddingId, uniqueIds) }
+    }
+
+    const alreadySent = new Set(
+      await this.repository.findInvitationSentHouseholdIds(weddingId, uniqueIds)
+    )
+    const toMark = uniqueIds.filter((id) => !alreadySent.has(id))
+    return { updated: await this.repository.createInvitationSentMarkers(weddingId, toMark) }
   }
 
   /**

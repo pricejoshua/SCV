@@ -592,6 +592,34 @@ export default function GuestsView({
     },
   })
 
+  const { data: invitationSentHouseholdIds = [] } =
+    api.communicationLog.getInvitationSentHouseholdIds.useQuery()
+  const invitationSentSet = useMemo(
+    () => new Set(invitationSentHouseholdIds),
+    [invitationSentHouseholdIds]
+  )
+  const unsentVisibleHouseholdIds = useMemo(
+    () => filteredHouseholds.map((h) => h.id).filter((id) => !invitationSentSet.has(id)),
+    [filteredHouseholds, invitationSentSet]
+  )
+  const [showMarkSentDialog, setShowMarkSentDialog] = useState(false)
+
+  const setInvitationSentMutation = api.communicationLog.setInvitationSent.useMutation({
+    onSuccess: (result, variables) => {
+      const count = result.updated
+      toast.success(
+        variables.sent
+          ? `Marked ${count} ${count === 1 ? 'party' : 'parties'} as invitation sent`
+          : 'Invitation marked as not sent'
+      )
+      void utils.communicationLog.getInvitationSentHouseholdIds.invalidate()
+      void utils.communicationLog.getByHouseholdId.invalidate()
+    },
+    onError: () => {
+      toast.error('Failed to update invitation status')
+    },
+  })
+
   const handleSelectHousehold = useCallback((household: HouseholdWithGuests) => {
     setSelectedHouseholdId(household.id)
     setEditingSections(new Set())
@@ -670,6 +698,14 @@ export default function GuestsView({
           <GuestExportMenu events={events} guestCount={allGuestCount} />
           <Button type='button' variant='outline' onClick={onImportClick}>
             Import Guests
+          </Button>
+          <Button
+            type='button'
+            variant='outline'
+            onClick={() => setShowMarkSentDialog(true)}
+            disabled={unsentVisibleHouseholdIds.length === 0}
+          >
+            Mark Invitations Sent
           </Button>
           <Button
             type='button'
@@ -792,10 +828,43 @@ export default function GuestsView({
             onDeleteNote={(noteId) => {
               deleteNoteMutation.mutate({ noteId })
             }}
+            invitationSent={invitationSentSet.has(selectedHousehold.id)}
+            isUpdatingInvitationSent={setInvitationSentMutation.isPending}
+            onSetInvitationSent={(sent) => {
+              setInvitationSentMutation.mutate({ householdIds: [selectedHousehold.id], sent })
+            }}
             onRequestDelete={() => setShowDeleteHouseholdDialog(true)}
           />
         ) : null}
       </GuestDetailDrawer>
+      <AlertDialog open={showMarkSentDialog} onOpenChange={setShowMarkSentDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Mark {unsentVisibleHouseholdIds.length}{' '}
+              {unsentVisibleHouseholdIds.length === 1 ? 'party' : 'parties'} as invitation sent?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              This applies to every party in the current list that isn&apos;t marked yet (use the
+              search and filters to narrow it down). It only records that you sent the invitation;
+              nothing is emailed. You can undo it per party from the party&apos;s log.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                setInvitationSentMutation.mutate({
+                  householdIds: unsentVisibleHouseholdIds,
+                  sent: true,
+                })
+              }}
+            >
+              Mark as sent
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <AlertDialog open={showDiscardDialog} onOpenChange={setShowDiscardDialog}>
         <AlertDialogContent>
           <AlertDialogHeader>

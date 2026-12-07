@@ -7,7 +7,10 @@
 
 import type { PrismaClient } from '@prisma/client'
 
-import type { HouseholdNote } from '~/server/domains/communication-log/communication-log.types'
+import {
+  type HouseholdNote,
+  INVITATION_SENT_NOTE,
+} from '~/server/domains/communication-log/communication-log.types'
 
 export class CommunicationLogRepository {
   constructor(private db: PrismaClient) {}
@@ -30,7 +33,7 @@ export class CommunicationLogRepository {
     householdId: string
     weddingId: string
     message: string
-    actorType: 'couple' | 'etta'
+    actorType: HouseholdNote['actorType']
   }): Promise<HouseholdNote> {
     const row = await this.db.householdNote.create({
       data: {
@@ -62,5 +65,43 @@ export class CommunicationLogRepository {
       select: { id: true },
     })
     return note !== null
+  }
+
+  /**
+   * Household IDs (in this wedding) that have been marked "invitation sent"
+   */
+  async findInvitationSentHouseholdIds(
+    weddingId: string,
+    householdIds?: string[]
+  ): Promise<string[]> {
+    const rows = await this.db.householdNote.findMany({
+      where: {
+        weddingId,
+        ...INVITATION_SENT_NOTE,
+        ...(householdIds ? { householdId: { in: householdIds } } : {}),
+      },
+      select: { householdId: true },
+      distinct: ['householdId'],
+    })
+    return rows.map((row) => row.householdId)
+  }
+
+  async createInvitationSentMarkers(weddingId: string, householdIds: string[]): Promise<number> {
+    if (householdIds.length === 0) return 0
+    const result = await this.db.householdNote.createMany({
+      data: householdIds.map((householdId) => ({
+        householdId,
+        weddingId,
+        ...INVITATION_SENT_NOTE,
+      })),
+    })
+    return result.count
+  }
+
+  async deleteInvitationSentMarkers(weddingId: string, householdIds: string[]): Promise<number> {
+    const result = await this.db.householdNote.deleteMany({
+      where: { weddingId, householdId: { in: householdIds }, ...INVITATION_SENT_NOTE },
+    })
+    return result.count
   }
 }

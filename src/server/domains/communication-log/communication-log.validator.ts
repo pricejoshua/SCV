@@ -31,6 +31,14 @@ export const deleteNoteSchema = z.object({
   noteId: z.string().min(1, 'Note ID is required'),
 })
 
+/**
+ * Schema for marking parties as sent (or not sent) their invitation
+ */
+export const setInvitationSentSchema = z.object({
+  householdIds: z.array(z.string().min(1)).min(1).max(1000),
+  sent: z.boolean(),
+})
+
 // Export inferred types
 export type GetByHouseholdIdSchemaInput = z.infer<typeof getByHouseholdIdSchema>
 export type AddNoteSchemaInput = z.infer<typeof addNoteSchema>

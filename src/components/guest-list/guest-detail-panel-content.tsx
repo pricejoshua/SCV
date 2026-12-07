@@ -118,6 +118,9 @@ type GuestDetailPanelContentProps = {
   onAddNote?: (message: string) => void
   onDeleteNote?: (noteId: string) => void
   onRequestDelete?: () => void
+  invitationSent?: boolean
+  isUpdatingInvitationSent?: boolean
+  onSetInvitationSent?: (sent: boolean) => void
 }
 
 export function GuestDetailPanelContent(props: Readonly<GuestDetailPanelContentProps>) {
@@ -138,6 +141,9 @@ export function GuestDetailPanelContent(props: Readonly<GuestDetailPanelContentP
     onAddNote,
     onDeleteNote,
     onRequestDelete,
+    invitationSent,
+    isUpdatingInvitationSent,
+    onSetInvitationSent,
   } = props
   const [isMembersModalOpen, setIsMembersModalOpen] = useState(false)
   const [copiedInviteLink, setCopiedInviteLink] = useState(false)
@@ -328,6 +334,9 @@ export function GuestDetailPanelContent(props: Readonly<GuestDetailPanelContentP
           entries={communicationLog}
           onAddNote={onAddNote}
           onDeleteNote={onDeleteNote}
+          invitationSent={invitationSent}
+          isUpdatingInvitationSent={isUpdatingInvitationSent}
+          onSetInvitationSent={onSetInvitationSent}
         />
       </GuestDetailSections>
 
@@ -760,6 +769,7 @@ function NotesSection(props: Readonly<NotesSectionProps>) {
 }
 
 const LOG_ENTRY_STYLES: Record<CommunicationLogEntry['type'], string> = {
+  GUEST_LIST_ADDED: 'bg-foreground/25',
   INVITATION_SENT: 'bg-success',
   RSVP_RECEIVED: 'bg-primary',
   THANK_YOU_SENT: 'bg-amber-500',
@@ -767,7 +777,7 @@ const LOG_ENTRY_STYLES: Record<CommunicationLogEntry['type'], string> = {
 }
 
 function getLogEntryKey(entry: CommunicationLogEntry): string {
-  if (entry.type === 'NOTE') return entry.id
+  if (entry.type === 'NOTE' || entry.type === 'INVITATION_SENT') return entry.id
   return `${entry.type}-${entry.message}-${entry.date.toISOString()}`
 }
 
@@ -775,10 +785,20 @@ type CommunicationLogSectionProps = {
   entries: CommunicationLogEntry[]
   onAddNote?: (message: string) => void
   onDeleteNote?: (noteId: string) => void
+  invitationSent?: boolean
+  isUpdatingInvitationSent?: boolean
+  onSetInvitationSent?: (sent: boolean) => void
 }
 
 function CommunicationLogSection(props: Readonly<CommunicationLogSectionProps>) {
-  const { entries, onAddNote, onDeleteNote } = props
+  const {
+    entries,
+    onAddNote,
+    onDeleteNote,
+    invitationSent,
+    isUpdatingInvitationSent,
+    onSetInvitationSent,
+  } = props
   const [noteText, setNoteText] = useState('')
 
   const handleSubmitNote = () => {
@@ -790,6 +810,23 @@ function CommunicationLogSection(props: Readonly<CommunicationLogSectionProps>) 
 
   return (
     <GuestDetailSection title='Communication Log' contentClassName='space-y-2'>
+      {onSetInvitationSent && (
+        <div className='flex items-center justify-between gap-2 rounded-md border border-border/60 px-3 py-2'>
+          <p className='text-sm'>{invitationSent ? 'Invitation sent' : 'Awaiting invitation'}</p>
+          <button
+            type='button'
+            disabled={isUpdatingInvitationSent}
+            onClick={() => onSetInvitationSent(!invitationSent)}
+            className={
+              invitationSent
+                ? 'rounded-md px-2 py-1 font-medium text-foreground/60 text-xs hover:bg-muted hover:text-foreground disabled:opacity-50'
+                : 'rounded-md bg-primary px-2.5 py-1 font-medium text-primary-foreground text-xs hover:bg-primary/90 disabled:opacity-50'
+            }
+          >
+            {invitationSent ? 'Undo' : 'Mark invitation sent'}
+          </button>
+        </div>
+      )}
       {entries.length === 0 ? (
         <p className='text-foreground/55'>No communication activity yet.</p>
       ) : (

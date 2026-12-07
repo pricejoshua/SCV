@@ -77,6 +77,9 @@ jest.mock('~/trpc/react', () => ({
         getByHouseholdId: {
           invalidate: jest.fn(),
         },
+        getInvitationSentHouseholdIds: {
+          invalidate: jest.fn(),
+        },
       },
     }),
     guestTag: {
@@ -96,6 +99,12 @@ jest.mock('~/trpc/react', () => ({
       },
       deleteNote: {
         useMutation: () => ({ mutate: jest.fn() }),
+      },
+      getInvitationSentHouseholdIds: {
+        useQuery: () => ({ data: [] }),
+      },
+      setInvitationSent: {
+        useMutation: () => ({ mutate: jest.fn(), isPending: false }),
       },
     },
     household: {
