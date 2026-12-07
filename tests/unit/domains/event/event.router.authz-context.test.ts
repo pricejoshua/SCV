@@ -69,7 +69,7 @@ describe('eventRouter authz context plumbing', () => {
         userId: 'user-123',
       },
       'wedding-123',
-      { allowTagAlongs: false, collectRsvp: false, eventName: 'Ceremony' }
+      { allowTagAlongs: false, collectRsvp: false, eventName: 'Ceremony', inviteByDefault: false }
     )
   })
 

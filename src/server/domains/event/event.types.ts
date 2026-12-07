@@ -31,6 +31,7 @@ export type Event = {
   weddingId: string
   collectRsvp: boolean
   allowTagAlongs: boolean
+  inviteByDefault: boolean
   createdAt: Date
   updatedAt: Date
 }

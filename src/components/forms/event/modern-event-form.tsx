@@ -78,6 +78,7 @@ export function ModernEventForm({
           description: event.description ?? '',
           collectRsvp: event.collectRsvp ?? false,
           allowTagAlongs: event.allowTagAlongs ?? false,
+          inviteByDefault: event.inviteByDefault ?? false,
         }
       : getEventFormDefaults(),
   })
@@ -108,6 +109,7 @@ export function ModernEventForm({
               description: event.description ?? '',
               collectRsvp: event.collectRsvp ?? false,
               allowTagAlongs: event.allowTagAlongs ?? false,
+              inviteByDefault: event.inviteByDefault ?? false,
             }
           : getEventFormDefaults()
       )
@@ -317,6 +319,26 @@ export function ModernEventForm({
               checked={watch('allowTagAlongs') ?? false}
               onCheckedChange={(checked) => {
                 setValue('allowTagAlongs', checked, { shouldDirty: true })
+              }}
+              disabled={isSubmitting}
+            />
+          </div>
+
+          {/* Invite new guests by default */}
+          <div className='flex items-center justify-between rounded-lg border bg-muted/50 p-4'>
+            <div className='space-y-0.5'>
+              <Label htmlFor='inviteByDefault' className='text-sm md:text-base'>
+                Invite new guests by default
+              </Label>
+              <p className='text-muted-foreground text-xs'>
+                Pre-selects this event when you add a new guest
+              </p>
+            </div>
+            <Switch
+              id='inviteByDefault'
+              checked={watch('inviteByDefault') ?? false}
+              onCheckedChange={(checked) => {
+                setValue('inviteByDefault', checked, { shouldDirty: true })
               }}
               disabled={isSubmitting}
             />

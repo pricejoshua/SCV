@@ -407,6 +407,8 @@ model Event {
   description    String?
   collectRsvp    Boolean   @default(false)
   allowTagAlongs Boolean   @default(false)
+  // New guests are invited to this event by default when added from the guest form
+  inviteByDefault Boolean  @default(false)
 
   // Relations
   invitations Invitation[] @relation(name: "Event_Invitations")

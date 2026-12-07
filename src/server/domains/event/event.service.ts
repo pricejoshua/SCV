@@ -60,6 +60,7 @@ export class EventService {
       description,
       collectRsvp,
       allowTagAlongs,
+      inviteByDefault,
     } = data
 
     return this.db.$transaction(async (tx) => {
@@ -76,6 +77,7 @@ export class EventService {
           description,
           collectRsvp: collectRsvp ?? false,
           allowTagAlongs: allowTagAlongs ?? false,
+          inviteByDefault: inviteByDefault ?? false,
         },
       })
 
@@ -202,6 +204,7 @@ export class EventService {
           description: data.description,
           collectRsvp: data.collectRsvp,
           allowTagAlongs: data.allowTagAlongs,
+          inviteByDefault: data.inviteByDefault,
         },
       })
 

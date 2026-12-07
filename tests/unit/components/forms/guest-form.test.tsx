@@ -12,6 +12,7 @@ import { act, renderHook } from '@testing-library/react'
 import { useFieldArray, useForm } from 'react-hook-form'
 import { getDirtyValues } from '~/app/utils/form-helpers'
 import {
+  getDefaultGuestInvites,
   getDefaultHouseholdFormData,
   type HouseholdFormData,
   HouseholdFormSchema,
@@ -957,5 +958,17 @@ describe('GuestForm - Common Use Cases', () => {
       expect(data.guestParty[1]?.email).toBeNull()
       expect(data.guestParty[1]?.phone).toBeNull()
     })
+  })
+})
+
+describe('getDefaultGuestInvites', () => {
+  it('pre-invites new guests to events marked invite-by-default', () => {
+    expect(
+      getDefaultGuestInvites([
+        { id: 'wedding-day', inviteByDefault: true },
+        { id: 'rehearsal', inviteByDefault: false },
+        { id: 'brunch' },
+      ])
+    ).toEqual({ 'wedding-day': 'Invited', rehearsal: 'Not Invited', brunch: 'Not Invited' })
   })
 })

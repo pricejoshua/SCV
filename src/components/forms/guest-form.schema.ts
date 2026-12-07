@@ -48,12 +48,19 @@ export type GiftFormData = z.infer<typeof giftInputSchema>
  * Helper to get default form values for creating a new household
  * Constructs default form data without validation (validation happens on submit)
  */
-export const getDefaultHouseholdFormData = (events: Array<{ id: string }>): HouseholdFormData => {
-  const invites: Record<string, string> = {}
+type DefaultInviteEvent = { id: string; inviteByDefault?: boolean }
+
+/** Invite map for a newly added guest: events marked "invite by default" start as Invited */
+export const getDefaultGuestInvites = (events: DefaultInviteEvent[]): Record<string, string> =>
+  Object.fromEntries(
+    events.map((event) => [event.id, event.inviteByDefault ? 'Invited' : 'Not Invited'])
+  )
+
+export const getDefaultHouseholdFormData = (events: DefaultInviteEvent[]): HouseholdFormData => {
+  const invites = getDefaultGuestInvites(events)
   const gifts: GiftFormData[] = []
 
   events.forEach((event) => {
-    invites[event.id] = 'Not Invited'
     gifts.push({
       eventId: event.id,
       thankyou: false,

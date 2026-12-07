@@ -27,6 +27,7 @@ describe('createEventSchema', () => {
       ...validInput,
       collectRsvp: false,
       allowTagAlongs: false,
+      inviteByDefault: false,
     })
   })
 

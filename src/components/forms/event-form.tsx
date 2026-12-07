@@ -26,6 +26,7 @@ const defaultFormData = {
   description: undefined,
   eventId: '',
   allowTagAlongs: false,
+  inviteByDefault: false,
 }
 
 export default function EventForm({ prefillFormData }: EventFormProps) {
@@ -156,6 +157,29 @@ export default function EventForm({ prefillFormData }: EventFormProps) {
               <span className='font-medium text-sm'>Allow tag-alongs to be invited</span>
               <p className='text-muted-foreground text-xs'>
                 Tag-alongs (babies, children, etc.) can be invited and RSVP for this event
+              </p>
+            </div>
+          </label>
+          <label
+            htmlFor='inviteByDefault'
+            className='mt-3 flex cursor-pointer items-start gap-3 rounded-lg border bg-muted/50 p-4'
+          >
+            <input
+              id='inviteByDefault'
+              type='checkbox'
+              checked={eventFormData.inviteByDefault ?? false}
+              onChange={(e) =>
+                setEventFormData((prev) => ({
+                  ...prev,
+                  inviteByDefault: e.target.checked,
+                }))
+              }
+              className='mt-0.5 h-4 w-4 rounded border-gray-300'
+            />
+            <div>
+              <span className='font-medium text-sm'>Invite new guests by default</span>
+              <p className='text-muted-foreground text-xs'>
+                Pre-selects this event when you add a new guest
               </p>
             </div>
           </label>

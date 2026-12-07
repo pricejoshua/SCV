@@ -16,6 +16,7 @@ import EditFormButtons from '~/components/forms/guest/edit-buttons'
 import GiftSection from '~/components/forms/guest/gift-section'
 import { GuestNameForm } from '~/components/forms/guest/guest-names'
 import {
+  getDefaultGuestInvites,
   getDefaultHouseholdFormData,
   type HouseholdFormData,
   HouseholdFormSchema,
@@ -171,10 +172,7 @@ export default function GuestForm({ events, prefillFormData }: GuestFormProps) {
   }
 
   const handleAddGuestToParty = () => {
-    const invites: FormInvites = {}
-    events.forEach((event: Event) => {
-      invites[event.id] = 'Not Invited'
-    })
+    const invites: FormInvites = getDefaultGuestInvites(events)
 
     append({
       firstName: '',

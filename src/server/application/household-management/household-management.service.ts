@@ -51,15 +51,13 @@ export class HouseholdManagementService {
       const txHouseholdRepo = new HouseholdRepository(tx)
       const txGuestRepo = new GuestRepository(tx)
 
-      let defaultEventIds: string[] | undefined
-      const getDefaultEventIds = async () => {
-        defaultEventIds ??= (
-          await tx.event.findMany({
-            where: { weddingId },
-            select: { id: true },
-          })
-        ).map((event) => event.id)
-        return defaultEventIds
+      let defaultEvents: Array<{ id: string; inviteByDefault: boolean }> | undefined
+      const getDefaultEvents = async () => {
+        defaultEvents ??= await tx.event.findMany({
+          where: { weddingId },
+          select: { id: true, inviteByDefault: true },
+        })
+        return defaultEvents
       }
 
       const eventIds = Object.keys(data.guestParty[0]?.invites ?? {})
@@ -95,7 +93,10 @@ export class HouseholdManagementService {
             const inviteEntries = Object.entries(guest.invites)
             const defaultInviteEntries =
               inviteEntries.length === 0
-                ? (await getDefaultEventIds()).map((eventId) => [eventId, 'Not Invited'] as const)
+                ? (await getDefaultEvents()).map(
+                    (event) =>
+                      [event.id, event.inviteByDefault ? 'Invited' : 'Not Invited'] as const
+                  )
                 : inviteEntries
             const invitations = defaultInviteEntries.map(([eventId, rsvp]) => ({
               eventId,
@@ -170,15 +171,13 @@ export class HouseholdManagementService {
       const txGuestRepo = new GuestRepository(tx)
       const txInvitationRepo = new InvitationRepository(tx)
       const txGiftRepo = new GiftRepository(tx)
-      let defaultEventIds: string[] | undefined
-      const getDefaultEventIds = async () => {
-        defaultEventIds ??= (
-          await tx.event.findMany({
-            where: { weddingId },
-            select: { id: true },
-          })
-        ).map((event) => event.id)
-        return defaultEventIds
+      let defaultEvents: Array<{ id: string; inviteByDefault: boolean }> | undefined
+      const getDefaultEvents = async () => {
+        defaultEvents ??= await tx.event.findMany({
+          where: { weddingId },
+          select: { id: true, inviteByDefault: true },
+        })
+        return defaultEvents
       }
 
       const updatedHousehold = await txHouseholdRepo.update(data.householdId, {
@@ -204,7 +203,9 @@ export class HouseholdManagementService {
           const inviteEntries = Object.entries(guest.invites)
           const defaultInviteEntries =
             !guest.guestId && inviteEntries.length === 0
-              ? (await getDefaultEventIds()).map((eventId) => [eventId, 'Not Invited'] as const)
+              ? (await getDefaultEvents()).map(
+                  (event) => [event.id, event.inviteByDefault ? 'Invited' : 'Not Invited'] as const
+                )
               : inviteEntries
           const invitations = defaultInviteEntries.map(([eventId, rsvp]) => ({
             eventId,

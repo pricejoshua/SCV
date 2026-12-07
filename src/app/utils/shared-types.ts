@@ -12,10 +12,14 @@ import type { Event as ServerEvent } from '~/server/domains/event/event.types'
  * - Omits `createdAt`/`updatedAt` (not needed in client)
  * - Relaxes `collectRsvp`/`allowTagAlongs` to optional (form contexts may not set them)
  */
-type Event = Omit<ServerEvent, 'createdAt' | 'updatedAt' | 'collectRsvp' | 'allowTagAlongs'> & {
+type Event = Omit<
+  ServerEvent,
+  'createdAt' | 'updatedAt' | 'collectRsvp' | 'allowTagAlongs' | 'inviteByDefault'
+> & {
   questions: Question[]
   collectRsvp?: boolean
   allowTagAlongs?: boolean
+  inviteByDefault?: boolean
 }
 
 interface EventWithResponses extends Event {
@@ -120,6 +124,7 @@ type EventFormData = {
   description: string | undefined
   eventId: string
   allowTagAlongs?: boolean
+  inviteByDefault?: boolean
 }
 
 type EventId = string

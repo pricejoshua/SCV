@@ -208,7 +208,7 @@ describe('HouseholdManagementService', () => {
 
     expect(mockDb.tx.event.findMany).toHaveBeenCalledWith({
       where: { weddingId: 'wedding-123' },
-      select: { id: true },
+      select: { id: true, inviteByDefault: true },
     })
     expect(mockGuestCreate).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -271,7 +271,7 @@ describe('HouseholdManagementService', () => {
 
     expect(mockDb.tx.event.findMany).toHaveBeenCalledWith({
       where: { weddingId: 'wedding-123' },
-      select: { id: true },
+      select: { id: true, inviteByDefault: true },
     })
     expect(mockGuestUpsert).toHaveBeenCalledWith(
       undefined,
