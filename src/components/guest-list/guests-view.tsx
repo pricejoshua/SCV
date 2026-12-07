@@ -740,6 +740,7 @@ export default function GuestsView({
             selectedHouseholdId={selectedHouseholdId}
             onSelectHousehold={handleSelectHousehold}
             allTags={allTags}
+            showContactFilters={workflowMode === 'personAudit'}
           />
         ) : (
           <GuestCardsList
