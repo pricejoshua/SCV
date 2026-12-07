@@ -6,6 +6,7 @@
 
 import { z } from 'zod'
 
+import { optionalEmailSchema } from '~/lib/email/optional-email'
 import { optionalPhoneSchema } from '~/lib/phone/phone-validator'
 
 const GUEST_AGE_GROUP_VALUES = ['INFANT', 'CHILD', 'TEEN', 'ADULT'] as const
@@ -16,7 +17,7 @@ const GUEST_AGE_GROUP_VALUES = ['INFANT', 'CHILD', 'TEEN', 'ADULT'] as const
 export const createGuestSchema = z.object({
   firstName: z.string().min(1, { message: 'First name required' }),
   lastName: z.string().optional().default(''),
-  email: z.string().email('Valid email required').optional().nullable(),
+  email: optionalEmailSchema(),
   phone: optionalPhoneSchema,
   householdId: z.string().min(1, 'Household ID is required'),
   isPrimaryContact: z.boolean().optional().default(false),
@@ -32,7 +33,7 @@ export const updateGuestSchema = z.object({
   guestId: z.number(),
   firstName: z.string().optional(),
   lastName: z.string().optional(),
-  email: z.string().email('Valid email required').optional().nullable(),
+  email: optionalEmailSchema(),
   phone: optionalPhoneSchema,
   ageGroup: z.enum(GUEST_AGE_GROUP_VALUES).optional(),
   isTagAlong: z.boolean().optional(),
@@ -68,7 +69,7 @@ export const guestPartySchema = z.object({
   guestId: z.number().optional(),
   firstName: z.string().min(1, { message: 'First name required' }),
   lastName: z.string().optional().default(''),
-  email: z.string().email('Valid email required').optional().nullable(),
+  email: optionalEmailSchema(),
   phone: optionalPhoneSchema,
   isPrimaryContact: z.boolean().default(false),
   ageGroup: z.enum(GUEST_AGE_GROUP_VALUES).default('ADULT'),

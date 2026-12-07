@@ -109,9 +109,11 @@ export default function GuestForm({ events, prefillFormData }: GuestFormProps) {
             })
           }
         })
-        toast.error('Please fix the form errors')
+        toast.error('Please fix the form errors', {
+          description: Object.values(zodErrors).flat().filter(Boolean)[0],
+        })
       } else {
-        toast.error('Failed to create party. Please try again.')
+        toast.error('Failed to create party', { description: err.message || 'Please try again.' })
       }
     },
   })
@@ -138,9 +140,11 @@ export default function GuestForm({ events, prefillFormData }: GuestFormProps) {
             })
           }
         })
-        toast.error('Please fix the form errors')
+        toast.error('Please fix the form errors', {
+          description: Object.values(zodErrors).flat().filter(Boolean)[0],
+        })
       } else {
-        toast.error('Failed to update party. Please try again.')
+        toast.error('Failed to update party', { description: err.message || 'Please try again.' })
       }
     },
   })
