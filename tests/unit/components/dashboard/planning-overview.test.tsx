@@ -124,6 +124,7 @@ const mockDashboardData = {
         dueDate: new Date('2026-04-20T00:00:00.000Z'),
         description: null,
         notes: null,
+        assignee: null,
         isDefault: false,
         position: 0,
         completed: false,
@@ -144,6 +145,7 @@ const mockDashboardData = {
         dueDate: new Date('2026-04-29T00:00:00.000Z'),
         description: null,
         notes: null,
+        assignee: null,
         isDefault: false,
         position: 1,
         completed: false,
@@ -379,6 +381,7 @@ describe('PlanningOverview', () => {
         dueDate: null,
         description: null,
         notes: null,
+        assignee: null,
       })
     )
   })
