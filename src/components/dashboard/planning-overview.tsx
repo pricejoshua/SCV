@@ -14,7 +14,9 @@ import {
 } from '~/components/dashboard/planning-overview/use-tasks-card-state'
 import { DASHBOARD_ADD_TASK_EVENT } from '~/components/dashboard/task-dialog-events'
 import { Button } from '~/components/ui/button'
+import { Checkbox } from '~/components/ui/checkbox'
 import { Skeleton } from '~/components/ui/skeleton'
+import { getMemberLabel } from '~/lib/task-assignee'
 import type { EventWithStats } from '~/server/domains/event'
 import { api } from '~/trpc/react'
 
@@ -141,9 +143,11 @@ function TodayHero({ dashboardData }: { dashboardData: DashboardData | null }) {
 function UpNextCard({
   task,
   onComplete,
+  emptyMessage,
 }: {
   task: TaskItem | undefined
   onComplete: (taskId: string) => void
+  emptyMessage?: string
 }) {
   return (
     <section
@@ -170,7 +174,8 @@ function UpNextCard({
               You're all caught up
             </p>
             <EmptyNote>
-              No active tasks yet. Add your first task to start tracking your planning progress.
+              {emptyMessage ??
+                'No active tasks yet. Add your first task to start tracking your planning progress.'}
             </EmptyNote>
           </>
         )}
@@ -191,13 +196,19 @@ function UpNextCard({
 
 function ComingUpCard({
   tasks,
+  shownCount,
   totalActive,
   dueThisMonth,
+  showAll,
+  onShowAllChange,
   onToggle,
 }: {
   tasks: TaskItem[]
+  shownCount: number
   totalActive: number
   dueThisMonth: number
+  showAll: boolean
+  onShowAllChange: (value: boolean) => void
   onToggle: (taskId: string) => void
 }) {
   return (
@@ -205,7 +216,7 @@ function ComingUpCard({
       id='coming-up'
       title='Coming up'
       action='View all →'
-      actionHref='/checklist'
+      actionHref={showAll ? '/checklist' : '/checklist?assignee=me'}
       aside={<span className='text-muted-foreground text-sm'>{dueThisMonth} due this month</span>}
     >
       {tasks.length > 0 ? (
@@ -215,11 +226,26 @@ function ComingUpCard({
           ))}
         </div>
       ) : (
-        <EmptyNote>Nothing else is due right now.</EmptyNote>
+        <EmptyNote>
+          {showAll ? 'Nothing else is due right now.' : 'Nothing else assigned to you.'}
+        </EmptyNote>
       )}
-      <p className='mt-3 text-muted-foreground text-xs'>
-        {tasks.length + 1} of {totalActive} active tasks shown
-      </p>
+      <div className='mt-3 flex flex-wrap items-center justify-between gap-3'>
+        <p className='text-muted-foreground text-xs'>
+          {shownCount} of {totalActive} {showAll ? 'active tasks' : 'tasks assigned to you'} shown
+        </p>
+        <label
+          htmlFor='coming-up-show-all'
+          className='flex cursor-pointer items-center gap-2 text-muted-foreground text-sm'
+        >
+          <Checkbox
+            id='coming-up-show-all'
+            checked={showAll}
+            onCheckedChange={(checked) => onShowAllChange(checked === true)}
+          />
+          Show all tasks
+        </label>
+      </div>
     </Panel>
   )
 }
@@ -488,8 +514,36 @@ function MilestonesCard({ dashboardData }: { dashboardData: DashboardData | null
   )
 }
 
+const SHOW_ALL_TASKS_STORAGE_KEY = 'dashboard:coming-up:show-all'
+
+function useShowAllTasksPreference(): [boolean, (value: boolean) => void] {
+  const [showAll, setShowAll] = useState(false)
+
+  useEffect(() => {
+    try {
+      setShowAll(window.localStorage.getItem(SHOW_ALL_TASKS_STORAGE_KEY) === 'true')
+    } catch {
+      // Storage can be unavailable (private mode); fall back to "mine".
+    }
+  }, [])
+
+  const update = (value: boolean) => {
+    setShowAll(value)
+    try {
+      window.localStorage.setItem(SHOW_ALL_TASKS_STORAGE_KEY, String(value))
+    } catch {
+      // Not persisting is fine.
+    }
+  }
+
+  return [showAll, update]
+}
+
 function PlanningTasks({ dashboardData }: { dashboardData: DashboardData | null }) {
-  const priorityQueue = dashboardData?.taskPriorityQueue
+  const [showAll, setShowAll] = useShowAllTasksPreference()
+  const priorityQueue = showAll
+    ? dashboardData?.taskPriorityQueue
+    : dashboardData?.myTaskPriorityQueue
   const { tasks, toggleTask } = useTasksCardState(priorityQueue?.tasks ?? EMPTY_PRIORITY_TASKS)
   const completeTask = api.task.complete.useMutation({
     onError: () => toast.error('Failed to update task'),
@@ -507,15 +561,23 @@ function PlanningTasks({ dashboardData }: { dashboardData: DashboardData | null 
 
   const upNext = tasks.find((task) => !task.done)
   const rest = tasks.filter((task) => task.id !== upNext?.id)
+  const hasAnyActiveTasks = (dashboardData?.taskPriorityQueue.totalActive ?? 0) > 0
+  const emptyMessage =
+    !showAll && hasAnyActiveTasks ? 'Nothing assigned to you right now.' : undefined
 
   return (
     <>
-      <UpNextCard task={upNext} onComplete={handleToggle} />
-      {tasks.length > 0 && (
+      <UpNextCard task={upNext} onComplete={handleToggle} emptyMessage={emptyMessage} />
+      {(tasks.length > 0 || hasAnyActiveTasks) && (
         <ComingUpCard
           tasks={rest}
+          shownCount={tasks.length}
           totalActive={priorityQueue?.totalActive ?? 0}
-          dueThisMonth={dashboardData?.tasksDueThisMonth ?? 0}
+          dueThisMonth={
+            (showAll ? dashboardData?.tasksDueThisMonth : dashboardData?.myTasksDueThisMonth) ?? 0
+          }
+          showAll={showAll}
+          onShowAllChange={setShowAll}
           onToggle={handleToggle}
         />
       )}
@@ -529,6 +591,17 @@ export default function PlanningOverview({ dashboardData }: PlanningOverviewProp
   const events = useMemo(
     () => (dashboardData?.events ?? []) as unknown as EventWithStats[],
     [dashboardData?.events]
+  )
+  const { data: assigneeData } = api.task.getAssignees.useQuery(undefined, {
+    enabled: isCreateDialogOpen,
+    staleTime: 60_000,
+  })
+  const assigneeSuggestions = useMemo(
+    () =>
+      (assigneeData?.members ?? [])
+        .map(getMemberLabel)
+        .filter((name): name is string => name !== null),
+    [assigneeData]
   )
   const createTask = api.task.create.useMutation({
     onSuccess: () => {
@@ -581,6 +654,7 @@ export default function PlanningOverview({ dashboardData }: PlanningOverviewProp
         onOpenChange={setIsCreateDialogOpen}
         events={events}
         isSubmitting={createTask.isPending}
+        assigneeSuggestions={assigneeSuggestions}
         onSubmit={(data) => createTask.mutate(data)}
       />
     </>

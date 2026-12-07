@@ -1,5 +1,6 @@
 import { TRPCError } from '@trpc/server'
 
+import type { AssignableMember } from '~/lib/task-assignee'
 import type { AuthzContext } from '~/server/authz/authorization.types'
 import { requirePermission } from '~/server/authz/permission-checker'
 import { buildTaskPriorityQueue } from '~/server/domains/task/task.priority'
@@ -116,6 +117,16 @@ export class TaskService {
 
     const activeTasks = await this.taskRepository.findPriorityQueueCandidates(weddingId)
     return buildTaskPriorityQueue(activeTasks)
+  }
+
+  async getAssignees(
+    ctx: AuthzContext,
+    weddingId: string
+  ): Promise<{ currentUserId: string; members: AssignableMember[] }> {
+    requirePermission(ctx, { wedding: ['read'] })
+
+    const members = await this.taskRepository.findAssignableMembers(weddingId)
+    return { currentUserId: ctx.userId, members }
   }
 
   private async resolveEventId(weddingId: string, eventId?: string): Promise<string> {

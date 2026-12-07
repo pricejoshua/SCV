@@ -17,6 +17,7 @@
  */
 
 import { calculateDaysRemaining, formatDateNumber } from '~/app/utils/helpers'
+import { isAssignedToUser } from '~/lib/task-assignee'
 import type {
   DashboardData,
   EventWithStats,
@@ -89,16 +90,25 @@ export class DashboardService {
     const weddingId = wedding.id
 
     // Fetch all data in parallel
-    const [households, invitations, events, currentUser, website, taskCandidates, milestones] =
-      await Promise.all([
-        this.fetchHouseholds(weddingId),
-        this.fetchInvitations(weddingId),
-        this.fetchEvents(weddingId),
-        this.fetchUser(userId),
-        this.fetchWebsite(weddingId),
-        this.fetchTaskPriorityCandidates(weddingId),
-        this.fetchMilestones(weddingId),
-      ])
+    const [
+      households,
+      invitations,
+      events,
+      currentUser,
+      website,
+      taskCandidates,
+      milestones,
+      assignableMembers,
+    ] = await Promise.all([
+      this.fetchHouseholds(weddingId),
+      this.fetchInvitations(weddingId),
+      this.fetchEvents(weddingId),
+      this.fetchUser(userId),
+      this.fetchWebsite(weddingId),
+      this.fetchTaskPriorityCandidates(weddingId),
+      this.fetchMilestones(weddingId),
+      this.taskRepo.findAssignableMembers(weddingId),
+    ])
 
     if (!currentUser) {
       return null
@@ -126,6 +136,11 @@ export class DashboardService {
     const eventsWithStats = await this.buildEventsWithStats(events, invitations)
     const taskPriorityQueue = buildTaskPriorityQueue(taskCandidates)
     const tasksDueThisMonth = countTasksDueThisMonth(taskCandidates)
+    const myTaskCandidates = taskCandidates.filter((task) =>
+      isAssignedToUser(task.assignee, userId, assignableMembers)
+    )
+    const myTaskPriorityQueue = buildTaskPriorityQueue(myTaskCandidates)
+    const myTasksDueThisMonth = countTasksDueThisMonth(myTaskCandidates)
 
     // Get total guest count (excluding tag-alongs)
     const totalGuests = await this.guestRepo.countByWeddingId(weddingId, {
@@ -138,6 +153,8 @@ export class DashboardService {
       totalEvents: events.length,
       tasksDueThisMonth,
       taskPriorityQueue,
+      myTasksDueThisMonth,
+      myTaskPriorityQueue,
       milestones,
       households: householdsWithInvitations,
       events: eventsWithStats,

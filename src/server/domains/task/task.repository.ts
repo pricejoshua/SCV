@@ -1,5 +1,6 @@
 import type { PrismaClient } from '@prisma/client'
 
+import type { AssignableMember } from '~/lib/task-assignee'
 import type {
   Task,
   TaskCreateData,
@@ -117,6 +118,30 @@ export class TaskRepository {
     })
 
     return event !== null
+  }
+
+  /** People with an account on this wedding (org members plus legacy UserWedding links). */
+  async findAssignableMembers(weddingId: string): Promise<AssignableMember[]> {
+    const wedding = await this.db.wedding.findUnique({
+      where: { id: weddingId },
+      select: {
+        organization: {
+          select: {
+            members: { select: { user: { select: { id: true, name: true, email: true } } } },
+          },
+        },
+        userWeddings: { select: { user: { select: { id: true, name: true, email: true } } } },
+      },
+    })
+    if (!wedding) return []
+
+    const byId = new Map<string, AssignableMember>()
+    for (const { user } of [...(wedding.organization?.members ?? []), ...wedding.userWeddings]) {
+      if (!byId.has(user.id)) {
+        byId.set(user.id, { userId: user.id, name: user.name, email: user.email })
+      }
+    }
+    return [...byId.values()]
   }
 
   async findFirstEventId(weddingId: string): Promise<string | null> {

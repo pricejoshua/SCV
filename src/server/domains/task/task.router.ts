@@ -46,4 +46,9 @@ export const taskRouter = createTRPCRouter({
     const weddingId = requireActiveWeddingId(ctx.auth.activeWeddingId)
     return taskService.getPriorityQueue(ctx.authz, weddingId)
   }),
+
+  getAssignees: protectedProcedure.query(async ({ ctx }) => {
+    const weddingId = requireActiveWeddingId(ctx.auth.activeWeddingId)
+    return taskService.getAssignees(ctx.authz, weddingId)
+  }),
 })

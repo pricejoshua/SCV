@@ -33,11 +33,13 @@ export const mockDelete = jest.fn()
 export const mockBelongsToWedding = jest.fn()
 export const mockEventBelongsToWedding = jest.fn()
 export const mockFindFirstEventId = jest.fn()
+export const mockFindAssignableMembers = jest.fn().mockResolvedValue([])
 
 export const TaskRepository = jest.fn().mockImplementation(() => ({
   findById: mockFindById,
   findByWeddingId: mockFindByWeddingId,
   findPriorityQueueCandidates: mockFindPriorityQueueCandidates,
+  findAssignableMembers: mockFindAssignableMembers,
   create: mockCreate,
   update: mockUpdate,
   delete: mockDelete,

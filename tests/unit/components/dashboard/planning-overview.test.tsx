@@ -50,6 +50,9 @@ jest.mock('~/trpc/react', () => ({
       },
     }),
     task: {
+      getAssignees: {
+        useQuery: () => ({ data: undefined }),
+      },
       complete: {
         useMutation: () => ({
           mutate: mockMutate,
@@ -229,9 +232,14 @@ const mockDashboardData = {
   households: [],
 } as unknown as DashboardData
 
+// By default the signed-in user is assigned every task, so "mine" and "all" match.
+mockDashboardData.myTaskPriorityQueue = mockDashboardData.taskPriorityQueue
+mockDashboardData.myTasksDueThisMonth = mockDashboardData.tasksDueThisMonth
+
 describe('PlanningOverview', () => {
   beforeEach(() => {
     jest.clearAllMocks()
+    window.localStorage.clear()
     mockVendorGetAll.mockReturnValue({ data: undefined })
     mockBudgetGetOverview.mockReturnValue({ data: undefined })
   })
@@ -338,9 +346,52 @@ describe('PlanningOverview', () => {
     expect(
       screen
         .getAllByRole('link', { name: /view all/i })
-        .some((link) => link.getAttribute('href') === '/checklist')
+        .some((link) => link.getAttribute('href') === '/checklist?assignee=me')
     ).toBe(true)
+    expect(screen.getByText('2 of 7 tasks assigned to you shown')).toBeInTheDocument()
+  })
+
+  it('shows only tasks assigned to me until "Show all tasks" is checked', () => {
+    const [mine, other] = mockDashboardData.taskPriorityQueue.tasks
+    render(
+      <PlanningOverview
+        dashboardData={{
+          ...mockDashboardData,
+          myTasksDueThisMonth: 1,
+          myTaskPriorityQueue: { tasks: [mine!], totalActive: 1 },
+          taskPriorityQueue: { tasks: [mine!, other!], totalActive: 7 },
+        }}
+      />
+    )
+
+    expect(screen.queryByText('Confirm catering headcount')).not.toBeInTheDocument()
+    const comingUp = screen.getByRole('region', { name: 'Coming up' })
+    expect(comingUp).toHaveTextContent('1 due this month')
+    expect(comingUp).toHaveTextContent('Nothing else assigned to you.')
+    expect(within(comingUp).getByRole('link', { name: /view all/i })).toHaveAttribute(
+      'href',
+      '/checklist?assignee=me'
+    )
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Show all tasks' }))
+
+    expect(screen.getByText('Confirm catering headcount')).toBeInTheDocument()
     expect(screen.getByText('2 of 7 active tasks shown')).toBeInTheDocument()
+    expect(window.localStorage.getItem('dashboard:coming-up:show-all')).toBe('true')
+  })
+
+  it('says nothing is assigned to me when other people have tasks', () => {
+    render(
+      <PlanningOverview
+        dashboardData={{
+          ...mockDashboardData,
+          myTaskPriorityQueue: { tasks: [], totalActive: 0 },
+        }}
+      />
+    )
+
+    expect(screen.getByText('Nothing assigned to you right now.')).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Show all tasks' })).toBeInTheDocument()
   })
 
   it('toggles a task and calls the completion mutation', () => {
@@ -489,6 +540,7 @@ describe('PlanningOverview', () => {
         dashboardData={{
           ...mockDashboardData,
           taskPriorityQueue: { tasks: [], totalActive: 0 },
+          myTaskPriorityQueue: { tasks: [], totalActive: 0 },
         }}
       />
     )

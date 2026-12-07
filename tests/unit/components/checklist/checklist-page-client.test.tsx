@@ -17,10 +17,6 @@ const mockMilestoneDismissMutate = jest.fn()
 const mockMilestoneClearMutate = jest.fn()
 const mockInvalidate = jest.fn()
 
-jest.mock('~/lib/auth-client', () => ({
-  authClient: { $fetch: jest.fn(async () => ({ data: { members: [] } })) },
-}))
-
 jest.mock('~/components/ui/select', () => ({
   Select: ({
     value,
@@ -64,6 +60,14 @@ jest.mock('~/trpc/react', () => ({
       },
     }),
     task: {
+      getAssignees: {
+        useQuery: () => ({
+          data: {
+            currentUserId: 'user-josh',
+            members: [{ userId: 'user-josh', name: 'Joshua Price', email: 'josh@example.com' }],
+          },
+        }),
+      },
       list: {
         useQuery: (_input: unknown, options: { initialData: Task[] }) => ({
           data: options.initialData,
@@ -376,6 +380,20 @@ describe('ChecklistPageClient', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Legal' }))
 
     expect(mockReplace).toHaveBeenCalledWith('/checklist?category=LEGAL')
+  })
+
+  it('offers an "assigned to me" filter', () => {
+    render(
+      <ChecklistPageClient
+        initialTasks={initialTasks}
+        initialMilestones={initialMilestones}
+        initialEvents={initialEvents}
+      />
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Me' }))
+
+    expect(mockReplace).toHaveBeenCalledWith('/checklist?assignee=me')
   })
 
   it('toggles task completion through the mutation', () => {

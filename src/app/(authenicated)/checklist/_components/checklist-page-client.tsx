@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import {
   bucketTasks,
@@ -29,12 +29,12 @@ import {
 import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
 import { Checkbox } from '~/components/ui/checkbox'
-import { authClient } from '~/lib/auth-client'
 import {
   TASK_CATEGORIES,
   TASK_CATEGORY_LABELS,
   type TaskCategoryValue,
 } from '~/lib/constants/task-categories'
+import { getMemberLabel } from '~/lib/task-assignee'
 import type { EventWithStats } from '~/server/domains/event'
 import type { MilestoneWithEffectiveStatus } from '~/server/domains/milestone'
 import type { Task } from '~/server/domains/task'
@@ -88,14 +88,29 @@ export function ChecklistPageClient({
     staleTime: 30_000,
   })
 
-  const memberNames = useOrganizationMemberNames()
+  const { data: assigneeData } = api.task.getAssignees.useQuery(undefined, { staleTime: 60_000 })
+  const assigneeContext = useMemo(
+    () => ({
+      currentUserId: assigneeData?.currentUserId ?? null,
+      members: assigneeData?.members ?? [],
+    }),
+    [assigneeData]
+  )
+  const memberNames = useMemo(
+    () =>
+      assigneeContext.members.map(getMemberLabel).filter((name): name is string => name !== null),
+    [assigneeContext.members]
+  )
   const taskAssignees = useMemo(() => getAssigneeNames(tasks.map((task) => task.assignee)), [tasks])
   const assigneeSuggestions = useMemo(
     () => getAssigneeNames([...memberNames, ...taskAssignees]),
     [memberNames, taskAssignees]
   )
 
-  const filteredTasks = useMemo(() => filterTasks(tasks, filters), [filters, tasks])
+  const filteredTasks = useMemo(
+    () => filterTasks(tasks, filters, assigneeContext),
+    [assigneeContext, filters, tasks]
+  )
   const eventDates = useMemo(
     () => new Map(events.map((event) => [event.id, event.date] as const)),
     [events]
@@ -284,7 +299,7 @@ export function ChecklistPageClient({
             </FilterChip>
           ))}
         </FilterChipGroup>
-        {taskAssignees.length > 0 ? (
+        {taskAssignees.length > 0 || assigneeContext.currentUserId ? (
           <FilterChipGroup label='Assigned'>
             <FilterChip
               active={filters.assignee === 'all'}
@@ -292,6 +307,14 @@ export function ChecklistPageClient({
             >
               Anyone
             </FilterChip>
+            {assigneeContext.currentUserId ? (
+              <FilterChip
+                active={filters.assignee === 'me'}
+                onClick={() => updateFilter('assignee', 'me')}
+              >
+                Me
+              </FilterChip>
+            ) : null}
             {taskAssignees.map((name) => (
               <FilterChip
                 key={name}
@@ -670,37 +693,4 @@ function TaskRow({
       </Button>
     </div>
   )
-}
-
-type FullOrganizationMembers = {
-  members?: Array<{ user?: { name?: string | null } | null }>
-}
-
-/** Best-effort list of organization member names, used only as assignee suggestions. */
-function useOrganizationMemberNames(): string[] {
-  const [names, setNames] = useState<string[]>([])
-
-  useEffect(() => {
-    let isActive = true
-
-    void (async () => {
-      try {
-        const result = (await authClient.$fetch('/organization/get-full-organization')) as {
-          data: FullOrganizationMembers | null
-        }
-        const memberNames = (result.data?.members ?? [])
-          .map((member) => member.user?.name?.trim())
-          .filter((name): name is string => !!name)
-        if (isActive) setNames(memberNames)
-      } catch {
-        // Suggestions are optional; free-text assignment still works.
-      }
-    })()
-
-    return () => {
-      isActive = false
-    }
-  }, [])
-
-  return names
 }

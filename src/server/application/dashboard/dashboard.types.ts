@@ -122,6 +122,9 @@ export type DashboardData = {
   totalEvents: number
   tasksDueThisMonth: number
   taskPriorityQueue: TaskPriorityQueueResult
+  /** Same as above, limited to tasks assigned to the signed-in user. */
+  myTasksDueThisMonth: number
+  myTaskPriorityQueue: TaskPriorityQueueResult
   milestones: MilestoneWithEffectiveStatus[]
   households: HouseholdWithGuests[]
   events: EventWithStats[]

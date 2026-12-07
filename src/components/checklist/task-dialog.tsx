@@ -241,7 +241,8 @@ export function TaskDialog({
               ))}
             </datalist>
             <p className='text-muted-foreground text-xs'>
-              Optional. Anyone can be assigned, not just people with an account.
+              Optional. Anyone can be assigned. Pick someone with an account to put it on their own
+              list.
             </p>
           </div>
 

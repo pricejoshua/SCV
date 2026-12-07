@@ -96,6 +96,29 @@ describe('checklist-view-model', () => {
     expect(getAssigneeNames([' Mom', 'mom', null, 'Rebekah', ''])).toEqual(['Mom', 'Rebekah'])
   })
 
+  it("filters to the signed-in user's tasks with assignee 'me'", () => {
+    const tasks: Task[] = [
+      { ...baseTask, id: 'task-josh-full', assignee: 'Joshua Price' },
+      { ...baseTask, id: 'task-josh-first', assignee: 'joshua' },
+      { ...baseTask, id: 'task-rebekah', assignee: 'Rebekah' },
+      { ...baseTask, id: 'task-none', assignee: null },
+    ]
+    const base = { category: 'all', eventId: 'all', status: 'all' } as const
+    const context = {
+      currentUserId: 'u-josh',
+      members: [
+        { userId: 'u-josh', name: 'Joshua Price', email: 'j@example.com' },
+        { userId: 'u-rebekah', name: 'Rebekah Smith', email: 'r@example.com' },
+      ],
+    }
+
+    expect(filterTasks(tasks, { ...base, assignee: 'me' }, context).map((t) => t.id)).toEqual([
+      'task-josh-full',
+      'task-josh-first',
+    ])
+    expect(filterTasks(tasks, { ...base, assignee: 'me' }).map((t) => t.id)).toEqual([])
+  })
+
   it('buckets tasks by due date before monthsBeforeWedding fallback', () => {
     const tasks: Task[] = [
       {

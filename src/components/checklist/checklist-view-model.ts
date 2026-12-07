@@ -1,4 +1,5 @@
 import { TASK_CATEGORIES, type TaskCategoryValue } from '~/lib/constants/task-categories'
+import { type AssignableMember, isAssignedToUser } from '~/lib/task-assignee'
 
 import type { MilestoneWithEffectiveStatus } from '~/server/domains/milestone'
 import type { Task } from '~/server/domains/task'
@@ -9,7 +10,7 @@ export type ChecklistFilters = {
   category: TaskCategoryValue | 'all'
   eventId: string | 'all'
   status: ChecklistStatusFilter
-  /** 'all', 'unassigned', or an assignee name (matched case-insensitively). */
+  /** 'all', 'unassigned', 'me', or an assignee name (matched case-insensitively). */
   assignee: string
 }
 
@@ -54,7 +55,18 @@ export function getChecklistFiltersFromSearchParams(
   }
 }
 
-export function filterTasks(tasks: Task[], filters: ChecklistFilters): Task[] {
+export type AssigneeContext = {
+  currentUserId: string | null
+  members: ReadonlyArray<AssignableMember>
+}
+
+const EMPTY_ASSIGNEE_CONTEXT: AssigneeContext = { currentUserId: null, members: [] }
+
+export function filterTasks(
+  tasks: Task[],
+  filters: ChecklistFilters,
+  assigneeContext: AssigneeContext = EMPTY_ASSIGNEE_CONTEXT
+): Task[] {
   return tasks.filter((task) => {
     if (filters.category !== 'all' && task.category !== filters.category) {
       return false
@@ -77,8 +89,16 @@ export function filterTasks(tasks: Task[], filters: ChecklistFilters): Task[] {
     }
 
     if (
+      filters.assignee === 'me' &&
+      !isAssignedToUser(task.assignee, assigneeContext.currentUserId, assigneeContext.members)
+    ) {
+      return false
+    }
+
+    if (
       filters.assignee !== 'all' &&
       filters.assignee !== 'unassigned' &&
+      filters.assignee !== 'me' &&
       normalizeAssignee(task.assignee) !== normalizeAssignee(filters.assignee)
     ) {
       return false
