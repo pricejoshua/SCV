@@ -36,7 +36,6 @@ export const GuestIndividualTable = memo(function GuestIndividualTable({
             <th className={thClass}>Email</th>
             <th className={thClass}>Tags</th>
             <th className={thClass}>RSVP</th>
-            <th className={thClass}>Contact Complete</th>
             <th className={thClass}>Location Complete</th>
           </tr>
         </thead>
@@ -86,7 +85,6 @@ const GuestTableRow = memo(function GuestTableRow({
   }, [household, onSelectHousehold])
 
   const guestName = `${guest.firstName} ${guest.lastName}`.trim()
-  const contactComplete = Boolean(guest.email && guest.phone)
   const locationComplete = Boolean(household.city && household.state && household.country)
   const rsvpSummary = guest.invitations.some((invitation) => invitation.rsvp === 'Attending')
     ? 'Attending'
@@ -108,7 +106,7 @@ const GuestTableRow = memo(function GuestTableRow({
         <span className='font-mono text-foreground/60 text-xs'>#{householdNumber}</span>
       </td>
       <td className='px-4 py-3 text-foreground/70'>
-        {guest.email ?? <span className='text-foreground/35'>—</span>}
+        {guest.email ?? <span className='font-medium text-amber-600'>No email</span>}
       </td>
       <td className='px-4 py-3'>
         {guestTags.length > 0 ? (
@@ -129,13 +127,6 @@ const GuestTableRow = memo(function GuestTableRow({
       </td>
       <td className='px-4 py-3'>
         <Badge variant='outline'>{rsvpSummary}</Badge>
-      </td>
-      <td className='px-4 py-3'>
-        <span
-          className={contactComplete ? 'font-medium text-success' : 'font-medium text-destructive'}
-        >
-          {contactComplete ? 'Complete' : 'Missing'}
-        </span>
       </td>
       <td className='px-4 py-3'>
         <span

@@ -12,8 +12,6 @@ import {
   giftInputSchema,
   guestPartyInputSchema,
   hasOnePrimaryContact,
-  hasPartyEmail,
-  partyEmailRule,
   primaryContactRule,
 } from '~/server/domains/household/household.validator'
 
@@ -35,9 +33,10 @@ const baseHouseholdFormSchema = baseHouseholdFields.extend({
  * Full form schema with primary contact validation
  * Reuses validation logic from server-side household validators
  */
-export const HouseholdFormSchema = baseHouseholdFormSchema
-  .refine(hasOnePrimaryContact, primaryContactRule)
-  .refine(hasPartyEmail, partyEmailRule)
+export const HouseholdFormSchema = baseHouseholdFormSchema.refine(
+  hasOnePrimaryContact,
+  primaryContactRule
+)
 
 // Export types - use output type for react-hook-form (after defaults applied)
 // zodResolver handles the input type internally, form values use output type
