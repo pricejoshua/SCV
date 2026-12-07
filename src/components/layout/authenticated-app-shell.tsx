@@ -117,9 +117,58 @@ export default function AuthenticatedAppShell(props: Readonly<AuthenticatedAppSh
         />
         <div className='flex min-h-0 flex-1 overflow-hidden'>
           <div className='flex min-h-0 flex-1 flex-col overflow-hidden'>{children}</div>
-          {showEttaPanel && weddingId && isEttaPanelOpen && (
-            <aside className='hidden w-80 flex-shrink-0 border-white/10 border-l lg:flex lg:flex-col'>
-              <EttaChat weddingId={weddingId} persona='planner' isConfigured={isEttaConfigured} />
+          {/* Desktop Etta panel — collapses between w-14 and w-80, like the left sidebar.
+              The chat stays mounted while collapsed so the conversation survives. */}
+          {showEttaPanel && weddingId && (
+            <aside
+              className={`hidden h-full flex-shrink-0 overflow-hidden border-sidebar-border border-l motion-safe:transition-[width] motion-safe:duration-200 lg:flex lg:flex-col ${
+                isEttaPanelOpen ? 'w-80' : 'w-14'
+              }`}
+            >
+              <div className={isEttaPanelOpen ? 'flex h-full w-80 flex-col' : 'hidden'}>
+                <EttaChat
+                  weddingId={weddingId}
+                  persona='planner'
+                  isConfigured={isEttaConfigured}
+                  onCollapse={toggleEttaPanel}
+                />
+              </div>
+              {!isEttaPanelOpen && (
+                <div className='flex h-full flex-col items-center gap-2 bg-sidebar py-4'>
+                  <button
+                    type='button'
+                    aria-label='Expand Etta panel'
+                    aria-expanded={false}
+                    title='Expand Etta panel'
+                    onClick={toggleEttaPanel}
+                    className='flex h-11 w-11 items-center justify-center rounded-md text-sidebar-foreground/70 transition-colors hover:bg-sidebar-foreground/[0.06] hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:ring-offset-1 focus-visible:ring-offset-sidebar'
+                  >
+                    <svg
+                      aria-hidden='true'
+                      className='h-4 w-4'
+                      fill='none'
+                      stroke='currentColor'
+                      viewBox='0 0 24 24'
+                      strokeWidth={1.5}
+                    >
+                      <path
+                        strokeLinecap='round'
+                        strokeLinejoin='round'
+                        d='M15.75 19.5L8.25 12l7.5-7.5'
+                      />
+                    </svg>
+                  </button>
+                  <button
+                    type='button'
+                    aria-label='Open Etta'
+                    title='Open Etta'
+                    onClick={toggleEttaPanel}
+                    className='flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-gold to-primary font-serif text-lg text-white italic shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:ring-offset-1 focus-visible:ring-offset-sidebar'
+                  >
+                    E
+                  </button>
+                </div>
+              )}
             </aside>
           )}
         </div>

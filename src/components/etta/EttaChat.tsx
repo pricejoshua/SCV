@@ -20,6 +20,7 @@ interface EttaChatProps {
   guestToken?: string
   isConfigured?: boolean
   onClose?: () => void
+  onCollapse?: () => void
 }
 
 type Part = UIMessage['parts'][number]
@@ -120,7 +121,13 @@ function getEttaErrorMessage(error: Error): string {
 
 // ── Main chat component ──────────────────────────────────────────────────────
 
-export function EttaChat({ persona, guestToken, isConfigured = true, onClose }: EttaChatProps) {
+export function EttaChat({
+  persona,
+  guestToken,
+  isConfigured = true,
+  onClose,
+  onCollapse,
+}: EttaChatProps) {
   const transport = useMemo(
     () =>
       new DefaultChatTransport({
@@ -184,6 +191,27 @@ export function EttaChat({ persona, guestToken, isConfigured = true, onClose }: 
           <span className={`h-1.5 w-1.5 rounded-full ${statusDotClassName}`} />
           {statusLabel}
         </span>
+        {onCollapse && (
+          <button
+            type='button'
+            aria-label='Collapse Etta panel'
+            aria-expanded={true}
+            title='Collapse Etta panel'
+            onClick={onCollapse}
+            className='flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-sidebar-foreground/[0.06] hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:ring-offset-1 focus-visible:ring-offset-sidebar'
+          >
+            <svg
+              aria-hidden='true'
+              className='h-4 w-4'
+              fill='none'
+              stroke='currentColor'
+              viewBox='0 0 24 24'
+              strokeWidth={1.5}
+            >
+              <path strokeLinecap='round' strokeLinejoin='round' d='M8.25 4.5l7.5 7.5-7.5 7.5' />
+            </svg>
+          </button>
+        )}
         {onClose && (
           <button
             type='button'
