@@ -9,6 +9,8 @@ export type ChecklistFilters = {
   category: TaskCategoryValue | 'all'
   eventId: string | 'all'
   status: ChecklistStatusFilter
+  /** 'all', 'unassigned', or an assignee name (matched case-insensitively). */
+  assignee: string
 }
 
 export type TaskBucketKey =
@@ -42,11 +44,13 @@ export function getChecklistFiltersFromSearchParams(
   const category = searchParams.get('category')
   const status = searchParams.get('status')
   const eventId = searchParams.get('eventId')
+  const assignee = searchParams.get('assignee')
 
   return {
     category: isTaskCategory(category) ? category : 'all',
     eventId: eventId && eventId.length > 0 ? eventId : 'all',
     status: status === 'active' || status === 'completed' ? status : 'all',
+    assignee: assignee && assignee.length > 0 ? assignee : 'all',
   }
 }
 
@@ -65,6 +69,18 @@ export function filterTasks(tasks: Task[], filters: ChecklistFilters): Task[] {
     }
 
     if (filters.status === 'completed' && !task.completed) {
+      return false
+    }
+
+    if (filters.assignee === 'unassigned' && task.assignee) {
+      return false
+    }
+
+    if (
+      filters.assignee !== 'all' &&
+      filters.assignee !== 'unassigned' &&
+      normalizeAssignee(task.assignee) !== normalizeAssignee(filters.assignee)
+    ) {
       return false
     }
 
@@ -287,4 +303,20 @@ function endOfUtcWeek(date: Date): Date {
   const daysUntilSunday = (7 - end.getUTCDay()) % 7
   end.setUTCDate(end.getUTCDate() + daysUntilSunday)
   return end
+}
+
+export function normalizeAssignee(value: string | null | undefined): string {
+  return (value ?? '').trim().toLowerCase()
+}
+
+/** Distinct assignee names, de-duplicated case-insensitively, first spelling wins, sorted. */
+export function getAssigneeNames(names: ReadonlyArray<string | null | undefined>): string[] {
+  const byKey = new Map<string, string>()
+  for (const name of names) {
+    const trimmed = name?.trim()
+    if (!trimmed) continue
+    const key = normalizeAssignee(trimmed)
+    if (!byKey.has(key)) byKey.set(key, trimmed)
+  }
+  return [...byKey.values()].sort((a, b) => a.localeCompare(b))
 }

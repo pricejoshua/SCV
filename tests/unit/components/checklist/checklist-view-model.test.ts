@@ -2,6 +2,7 @@ import { TaskCategory } from '@prisma/client'
 import {
   bucketTasks,
   filterTasks,
+  getAssigneeNames,
   getChecklistFiltersFromSearchParams,
   getCompletionPercent,
   groupBucketsIntoHorizons,
@@ -23,6 +24,7 @@ const baseTask: Task = {
   dueDate: null,
   description: null,
   notes: null,
+  assignee: null,
   isDefault: false,
   position: 0,
   completed: false,
@@ -56,6 +58,7 @@ describe('checklist-view-model', () => {
       category: 'all',
       eventId: 'all',
       status: 'all',
+      assignee: 'all',
     })
   })
 
@@ -70,9 +73,27 @@ describe('checklist-view-model', () => {
       category: TaskCategory.LEGAL,
       eventId: 'event-1',
       status: 'active',
+      assignee: 'all',
     })
 
     expect(filtered.map((task) => task.id)).toEqual(['task-legal'])
+  })
+
+  it('filters tasks by assignee case-insensitively and by unassigned', () => {
+    const tasks: Task[] = [
+      { ...baseTask, id: 'task-rebekah', assignee: 'Rebekah' },
+      { ...baseTask, id: 'task-mom', assignee: 'Mom' },
+      { ...baseTask, id: 'task-none', assignee: null },
+    ]
+    const base = { category: 'all', eventId: 'all', status: 'all' } as const
+
+    expect(filterTasks(tasks, { ...base, assignee: 'rebekah' }).map((t) => t.id)).toEqual([
+      'task-rebekah',
+    ])
+    expect(filterTasks(tasks, { ...base, assignee: 'unassigned' }).map((t) => t.id)).toEqual([
+      'task-none',
+    ])
+    expect(getAssigneeNames([' Mom', 'mom', null, 'Rebekah', ''])).toEqual(['Mom', 'Rebekah'])
   })
 
   it('buckets tasks by due date before monthsBeforeWedding fallback', () => {

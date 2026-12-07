@@ -66,6 +66,7 @@ const existingTask: Task = {
   dueDate: new Date('2026-07-01T00:00:00.000Z'),
   description: 'Bring the bouquet mockup.',
   notes: null,
+  assignee: null,
   isDefault: false,
   position: 0,
   completed: false,
@@ -108,6 +109,7 @@ describe('TaskDialog', () => {
         eventId: 'event-1',
         monthsBeforeWedding: 6,
         notes: null,
+        assignee: null,
         title: 'Book the string quartet',
       })
     )
@@ -141,6 +143,7 @@ describe('TaskDialog', () => {
         eventId: 'event-1',
         monthsBeforeWedding: 3,
         notes: null,
+        assignee: null,
         title: 'Confirm florist arrival time',
       })
     )

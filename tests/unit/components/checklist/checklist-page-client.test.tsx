@@ -17,6 +17,10 @@ const mockMilestoneDismissMutate = jest.fn()
 const mockMilestoneClearMutate = jest.fn()
 const mockInvalidate = jest.fn()
 
+jest.mock('~/lib/auth-client', () => ({
+  authClient: { $fetch: jest.fn(async () => ({ data: { members: [] } })) },
+}))
+
 jest.mock('~/components/ui/select', () => ({
   Select: ({
     value,
@@ -154,6 +158,7 @@ const initialTasks: Task[] = [
     dueDate: new Date('2026-04-30T00:00:00.000Z'),
     description: null,
     notes: null,
+    assignee: null,
     isDefault: false,
     position: 0,
     completed: false,
@@ -174,6 +179,7 @@ const initialTasks: Task[] = [
     dueDate: null,
     description: null,
     notes: null,
+    assignee: null,
     isDefault: false,
     position: 1,
     completed: false,
@@ -194,6 +200,7 @@ const initialTasks: Task[] = [
     dueDate: null,
     description: null,
     notes: null,
+    assignee: null,
     isDefault: false,
     position: 2,
     completed: true,
@@ -441,6 +448,7 @@ describe('ChecklistPageClient', () => {
         dueDate: null,
         description: null,
         notes: null,
+        assignee: null,
       })
     )
     await waitFor(() =>
@@ -527,6 +535,7 @@ describe('ChecklistPageClient', () => {
         dueDate: null,
         description: null,
         notes: null,
+        assignee: null,
       })
     )
     await waitFor(() =>

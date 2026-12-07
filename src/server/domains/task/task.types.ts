@@ -20,6 +20,7 @@ export type TaskCreateData = {
   dueDate?: Date | null
   description?: string | null
   notes?: string | null
+  assignee?: string | null
   isDefault?: boolean
   position?: number
   completed?: boolean
@@ -36,6 +37,7 @@ export type TaskUpdateData = {
   dueDate?: Date | null
   description?: string | null
   notes?: string | null
+  assignee?: string | null
   position?: number
   completed?: boolean
   completedAt?: Date | null

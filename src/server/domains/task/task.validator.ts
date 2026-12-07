@@ -41,6 +41,7 @@ export const createTaskSchema = z.object({
   dueDate: taskDateSchema.nullable().optional(),
   description: nullableTaskTextSchema,
   notes: nullableTaskTextSchema,
+  assignee: z.string().trim().max(100).nullable().optional(),
   position: z.number().int().min(0).optional(),
 })
 
@@ -54,6 +55,7 @@ export const updateTaskSchema = taskIdSchema.extend({
   dueDate: taskDateSchema.nullable().optional(),
   description: nullableTaskTextSchema,
   notes: nullableTaskTextSchema,
+  assignee: z.string().trim().max(100).nullable().optional(),
   position: z.number().int().min(0).optional(),
 })
 

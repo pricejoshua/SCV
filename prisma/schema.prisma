@@ -762,6 +762,7 @@ model Task {
   dueDate             DateTime?    @db.Date
   description         String?
   notes               String?
+  assignee            String?
   isDefault           Boolean      @default(false)
   position            Int          @default(0)
   completed           Boolean      @default(false)

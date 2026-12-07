@@ -15,6 +15,7 @@ export const mockTask: Task = {
   dueDate: new Date('2026-05-01T00:00:00.000Z'),
   description: 'Compare florist quotes',
   notes: null,
+  assignee: null,
   isDefault: false,
   position: 0,
   completed: false,

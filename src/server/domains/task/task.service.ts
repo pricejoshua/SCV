@@ -31,6 +31,7 @@ export class TaskService {
         : {}),
       ...(hasInputField(input, 'description') ? { description: input.description } : {}),
       ...(hasInputField(input, 'notes') ? { notes: input.notes } : {}),
+      ...(hasInputField(input, 'assignee') ? { assignee: input.assignee || null } : {}),
       ...(hasInputField(input, 'position') ? { position: input.position } : {}),
     })
   }
@@ -55,6 +56,7 @@ export class TaskService {
         : {}),
       ...(hasInputField(input, 'description') ? { description: input.description } : {}),
       ...(hasInputField(input, 'notes') ? { notes: input.notes } : {}),
+      ...(hasInputField(input, 'assignee') ? { assignee: input.assignee || null } : {}),
       ...(hasInputField(input, 'position') ? { position: input.position } : {}),
     }
 

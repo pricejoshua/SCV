@@ -2,11 +2,12 @@
 
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import {
   bucketTasks,
   filterTasks,
+  getAssigneeNames,
   getChecklistFiltersFromSearchParams,
   getCompletionPercent,
   groupBucketsIntoHorizons,
@@ -28,6 +29,7 @@ import {
 import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
 import { Checkbox } from '~/components/ui/checkbox'
+import { authClient } from '~/lib/auth-client'
 import {
   TASK_CATEGORIES,
   TASK_CATEGORY_LABELS,
@@ -86,6 +88,13 @@ export function ChecklistPageClient({
     staleTime: 30_000,
   })
 
+  const memberNames = useOrganizationMemberNames()
+  const taskAssignees = useMemo(() => getAssigneeNames(tasks.map((task) => task.assignee)), [tasks])
+  const assigneeSuggestions = useMemo(
+    () => getAssigneeNames([...memberNames, ...taskAssignees]),
+    [memberNames, taskAssignees]
+  )
+
   const filteredTasks = useMemo(() => filterTasks(tasks, filters), [filters, tasks])
   const eventDates = useMemo(
     () => new Map(events.map((event) => [event.id, event.date] as const)),
@@ -98,7 +107,10 @@ export function ChecklistPageClient({
   const { horizons, done } = useMemo(() => groupBucketsIntoHorizons(buckets), [buckets])
   const completionPercent = getCompletionPercent(tasks)
   const hasDefaultFilters =
-    filters.category === 'all' && filters.eventId === 'all' && filters.status === 'all'
+    filters.category === 'all' &&
+    filters.eventId === 'all' &&
+    filters.status === 'all' &&
+    filters.assignee === 'all'
   const hasActiveTasks = tasks.some((task) => !task.completed)
 
   const completeTask = api.task.complete.useMutation({
@@ -174,7 +186,7 @@ export function ChecklistPageClient({
     onError: () => toast.error('Failed to update milestone'),
   })
 
-  const updateFilter = (key: 'category' | 'eventId' | 'status', value: string) => {
+  const updateFilter = (key: 'category' | 'eventId' | 'status' | 'assignee', value: string) => {
     const nextSearchParams = new URLSearchParams(searchParams.toString())
 
     if (value === 'all') {
@@ -272,6 +284,31 @@ export function ChecklistPageClient({
             </FilterChip>
           ))}
         </FilterChipGroup>
+        {taskAssignees.length > 0 ? (
+          <FilterChipGroup label='Assigned'>
+            <FilterChip
+              active={filters.assignee === 'all'}
+              onClick={() => updateFilter('assignee', 'all')}
+            >
+              Anyone
+            </FilterChip>
+            {taskAssignees.map((name) => (
+              <FilterChip
+                key={name}
+                active={filters.assignee.toLowerCase() === name.toLowerCase()}
+                onClick={() => updateFilter('assignee', name)}
+              >
+                {name}
+              </FilterChip>
+            ))}
+            <FilterChip
+              active={filters.assignee === 'unassigned'}
+              onClick={() => updateFilter('assignee', 'unassigned')}
+            >
+              Unassigned
+            </FilterChip>
+          </FilterChipGroup>
+        ) : null}
         <FilterChipGroup label='Status'>
           {STATUS_FILTER_OPTIONS.map((option) => (
             <FilterChip
@@ -447,6 +484,7 @@ export function ChecklistPageClient({
         onOpenChange={setIsCreateDialogOpen}
         events={events}
         isSubmitting={createTask.isPending}
+        assigneeSuggestions={assigneeSuggestions}
         onSubmit={(data) => createTask.mutate(data)}
       />
 
@@ -458,6 +496,7 @@ export function ChecklistPageClient({
           events={events}
           task={editingTask}
           isSubmitting={updateTask.isPending}
+          assigneeSuggestions={assigneeSuggestions}
           onDelete={() => setDeletingTask(editingTask)}
           onSubmit={(data) =>
             updateTask.mutate({
@@ -609,6 +648,9 @@ function TaskRow({
           <span className='rounded-md bg-accent px-2 py-0.5 text-accent-foreground'>
             {TASK_CATEGORY_LABELS[task.category]}
           </span>
+          {task.assignee ? (
+            <span className='rounded-md bg-blush px-2 py-0.5 text-foreground'>{task.assignee}</span>
+          ) : null}
           {dueLabel && (
             <span className='rounded-md bg-secondary px-2 py-0.5 text-secondary-foreground'>
               Due {dueLabel}
@@ -628,4 +670,37 @@ function TaskRow({
       </Button>
     </div>
   )
+}
+
+type FullOrganizationMembers = {
+  members?: Array<{ user?: { name?: string | null } | null }>
+}
+
+/** Best-effort list of organization member names, used only as assignee suggestions. */
+function useOrganizationMemberNames(): string[] {
+  const [names, setNames] = useState<string[]>([])
+
+  useEffect(() => {
+    let isActive = true
+
+    void (async () => {
+      try {
+        const result = (await authClient.$fetch('/organization/get-full-organization')) as {
+          data: FullOrganizationMembers | null
+        }
+        const memberNames = (result.data?.members ?? [])
+          .map((member) => member.user?.name?.trim())
+          .filter((name): name is string => !!name)
+        if (isActive) setNames(memberNames)
+      } catch {
+        // Suggestions are optional; free-text assignment still works.
+      }
+    })()
+
+    return () => {
+      isActive = false
+    }
+  }, [])
+
+  return names
 }

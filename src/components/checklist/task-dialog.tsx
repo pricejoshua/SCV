@@ -50,6 +50,7 @@ const taskDialogSchema = z.object({
     .optional(),
   description: z.string().max(5000).or(z.literal('')).optional(),
   notes: z.string().max(5000).or(z.literal('')).optional(),
+  assignee: z.string().max(100).or(z.literal('')).optional(),
 })
 
 type TaskDialogFormData = z.input<typeof taskDialogSchema>
@@ -62,6 +63,7 @@ type TaskDialogSubmitData = {
   dueDate: string | null
   description: string | null
   notes: string | null
+  assignee: string | null
 }
 
 type TaskDialogProps = Readonly<{
@@ -73,6 +75,7 @@ type TaskDialogProps = Readonly<{
   onSubmit: (data: TaskDialogSubmitData) => void
   onDelete?: () => void
   isSubmitting: boolean
+  assigneeSuggestions?: string[]
 }>
 
 export function TaskDialog({
@@ -84,6 +87,7 @@ export function TaskDialog({
   onSubmit,
   onDelete,
   isSubmitting,
+  assigneeSuggestions = [],
 }: TaskDialogProps) {
   const primaryEventId = task?.eventId ?? events[0]?.id ?? ''
 
@@ -117,6 +121,7 @@ export function TaskDialog({
       dueDate: data.dueDate ? data.dueDate : null,
       description: normalizeOptionalText(data.description),
       notes: normalizeOptionalText(data.notes),
+      assignee: normalizeOptionalText(data.assignee),
     })
   })
 
@@ -222,6 +227,25 @@ export function TaskDialog({
           </div>
 
           <div className='space-y-2'>
+            <Label htmlFor='task-assignee'>Assigned to</Label>
+            <Input
+              id='task-assignee'
+              list='task-assignee-suggestions'
+              autoComplete='off'
+              {...register('assignee')}
+              placeholder='e.g., Rebekah, Mom, Best man'
+            />
+            <datalist id='task-assignee-suggestions'>
+              {assigneeSuggestions.map((name) => (
+                <option key={name} value={name} />
+              ))}
+            </datalist>
+            <p className='text-muted-foreground text-xs'>
+              Optional. Anyone can be assigned, not just people with an account.
+            </p>
+          </div>
+
+          <div className='space-y-2'>
             <Label htmlFor='task-description'>Description</Label>
             <Textarea
               id='task-description'
@@ -274,6 +298,7 @@ function getDefaultValues(
       dueDate: task.dueDate ? task.dueDate.toISOString().slice(0, 10) : '',
       description: task.description ?? '',
       notes: task.notes ?? '',
+      assignee: task.assignee ?? '',
     }
   }
 
@@ -285,6 +310,7 @@ function getDefaultValues(
     dueDate: '',
     description: '',
     notes: '',
+    assignee: '',
   }
 }
 
