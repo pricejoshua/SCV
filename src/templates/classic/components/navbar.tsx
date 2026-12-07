@@ -27,7 +27,7 @@ export function ClassicNavbar({ path, isRsvpEnabled }: Readonly<ClassicNavbarPro
               key={link.subPath || 'home'}
               className='border-b py-3 sm:border-transparent sm:border-b-2 sm:py-1 sm:hover:border-gray-600'
             >
-              <Link href={`${path}${link.subPath}`}>{link.title}</Link>
+              <Link href={`${path}${link.subPath}` || '/'}>{link.title}</Link>
             </li>
           ))}
       </ul>

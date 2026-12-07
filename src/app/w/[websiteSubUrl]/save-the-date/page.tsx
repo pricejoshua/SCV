@@ -11,6 +11,7 @@ import { EnvelopeReveal } from '~/components/website/household-invite/envelope-r
 import { InvalidHouseholdInvite } from '~/components/website/household-invite/invalid-household-invite'
 import { buildSaveTheDateCalendarLinks } from '~/lib/website/calendar'
 import { householdInviteCookieName } from '~/lib/website/cookies'
+import { websiteBasePath, websiteHomePath } from '~/lib/website/root-website'
 import { householdInviteService } from '~/server/application/household-invite'
 import { resolveTemplate, TemplateThemeProvider } from '~/templates'
 
@@ -237,12 +238,12 @@ export default async function SaveTheDatePage({ params, searchParams }: SaveTheD
 
                 <div className='mt-10 flex flex-col items-center gap-3 sm:flex-row sm:justify-start'>
                   <Button asChild size='lg'>
-                    <Link href={`/w/${websiteSubUrl}/save-the-date/update`}>
+                    <Link href={`${websiteBasePath(websiteSubUrl)}/save-the-date/update`}>
                       {t('updateDetails')}
                     </Link>
                   </Button>
                   <Button asChild size='lg' variant='outline'>
-                    <Link href={`/w/${websiteSubUrl}`}>{t('viewWebsite')}</Link>
+                    <Link href={websiteHomePath(websiteSubUrl)}>{t('viewWebsite')}</Link>
                   </Button>
                 </div>
               </CardContent>

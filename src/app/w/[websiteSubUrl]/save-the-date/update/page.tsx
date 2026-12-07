@@ -6,6 +6,7 @@ import { redirect } from 'next/navigation'
 import { HouseholdDetailsForm } from '~/components/website/household-invite/household-details-form'
 import { InvalidHouseholdInvite } from '~/components/website/household-invite/invalid-household-invite'
 import { householdInviteCookieName } from '~/lib/website/cookies'
+import { websiteBasePath } from '~/lib/website/root-website'
 import { householdInviteService } from '~/server/application/household-invite'
 import type { UpdateHouseholdInviteInput } from '~/server/application/household-invite/household-invite.service'
 
@@ -95,16 +96,16 @@ export default async function HouseholdSaveTheDateUpdatePage({
       )
     } catch (error) {
       if (error instanceof TRPCError && error.code === 'FORBIDDEN') {
-        redirect(`/w/${websiteSubUrl}/save-the-date/update?error=expired`)
+        redirect(`${websiteBasePath(websiteSubUrl)}/save-the-date/update?error=expired`)
       }
 
       if (error instanceof TRPCError && ['BAD_REQUEST', 'CONFLICT'].includes(error.code)) {
-        redirect(`/w/${websiteSubUrl}/save-the-date/update?error=validation`)
+        redirect(`${websiteBasePath(websiteSubUrl)}/save-the-date/update?error=validation`)
       }
 
-      redirect(`/w/${websiteSubUrl}/save-the-date/update?error=save`)
+      redirect(`${websiteBasePath(websiteSubUrl)}/save-the-date/update?error=save`)
     }
-    redirect(`/w/${websiteSubUrl}/save-the-date?updated=1`)
+    redirect(`${websiteBasePath(websiteSubUrl)}/save-the-date?updated=1`)
   }
 
   return (
@@ -123,7 +124,7 @@ export default async function HouseholdSaveTheDateUpdatePage({
           inviteData={inviteData}
           action={updateHouseholdDetails}
           errorMessage={getErrorMessage(resolvedSearchParams?.error)}
-          inviteHref={`/w/${websiteSubUrl}/save-the-date`}
+          inviteHref={`${websiteBasePath(websiteSubUrl)}/save-the-date`}
         />
       </section>
     </main>

@@ -4,6 +4,7 @@ import { TRPCError } from '@trpc/server'
 import { z } from 'zod'
 
 import { ANALYTICS_ACTIONS, ANALYTICS_SCOPES, buildEventName } from '~/lib/analytics/events'
+import { websiteBasePath } from '~/lib/website/root-website'
 import { createHouseholdInviteCode } from '~/server/application/household-invite/household-invite-code'
 import type { AuthzContext } from '~/server/authz/authorization.types'
 import { requirePermission } from '~/server/authz/permission-checker'
@@ -222,7 +223,7 @@ export class HouseholdInviteService {
         : await this.assignInviteCode(household.id, household.guests, expiresAt)
 
     return {
-      url: `${normalizeBaseUrl(input.baseUrl)}/w/${website.subUrl}/save-the-date/${code}`,
+      url: `${normalizeBaseUrl(input.baseUrl)}${websiteBasePath(website.subUrl)}/save-the-date/${code}`,
       expiresAt,
     }
   }

@@ -97,6 +97,7 @@ export default async function WebsitePage() {
                 initialHeadline={headline}
                 initialHeadlineAccent={headlineAccent}
                 publicUrl={computePublicWebsiteUrl(websiteSubUrl)}
+                previewHref={`/w/${websiteSubUrl}`}
               />
               <WebsiteMediaEditor
                 initialHeaderImageUrl={existingWebsite?.headerImageUrl ?? null}

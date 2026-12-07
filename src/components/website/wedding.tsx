@@ -1,6 +1,7 @@
 import { headers } from 'next/headers'
 import type { InvitedHousehold } from '~/app/w/[websiteSubUrl]/_lib/invited-household'
 import { PersonalizedWelcome } from '~/components/website/personalized-welcome'
+import { websiteBasePath } from '~/lib/website/root-website'
 import type { WeddingPageData } from '~/server/domains/website/website.types'
 import { resolveTemplate, TemplateThemeProvider } from '~/templates'
 
@@ -19,7 +20,7 @@ export default async function WeddingWebsite({
   const headersList = await headers()
   const isMobile = headersList.get('sec-ch-ua-mobile') === '?1'
 
-  const path = `/w/${websiteSubUrl}`
+  const path = websiteBasePath(websiteSubUrl)
   const websiteBuilderEnabled = weddingData.websiteBuilderEnabled
   const introText = weddingData.website.introText.trim() ? weddingData.website.introText : undefined
 

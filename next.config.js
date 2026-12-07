@@ -73,12 +73,18 @@ const config = {
   },
   skipTrailingSlashRedirect: true,
   env: {
-    // Resolve app URL: explicit env var → Vercel branch URL → localhost fallback
+    // Resolve app URL: explicit env var → production custom domain (on production deploys) →
+    // Vercel branch URL → localhost fallback
     NEXT_PUBLIC_APP_URL:
       process.env.NEXT_PUBLIC_APP_URL ??
-      (process.env.VERCEL_BRANCH_URL
-        ? `https://${process.env.VERCEL_BRANCH_URL}`
-        : 'http://localhost:3000'),
+      (process.env.VERCEL_ENV === 'production' && process.env.VERCEL_PROJECT_PRODUCTION_URL
+        ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+        : process.env.VERCEL_BRANCH_URL
+          ? `https://${process.env.VERCEL_BRANCH_URL}`
+          : 'http://localhost:3000'),
+    // Inlined so client components can tell which wedding is served at the root domain.
+    NEXT_PUBLIC_ROOT_WEBSITE_SUBURL:
+      process.env.NEXT_PUBLIC_ROOT_WEBSITE_SUBURL ?? process.env.ROOT_WEBSITE_SUBURL ?? '',
     // Browser telemetry resource attributes (PostHog logs and traces).
     // Empty when unknown (local, Docker); instrumentation-client.ts falls back where it needs a value.
     NEXT_PUBLIC_APP_VERSION: process.env.VERCEL_GIT_COMMIT_SHA ?? '',

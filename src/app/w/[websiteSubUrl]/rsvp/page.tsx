@@ -8,6 +8,7 @@ import { RsvpFormProvider } from '~/components/contexts/rsvp-form-context'
 import MainRsvpForm from '~/components/website/forms/main'
 import PasswordPage from '~/components/website/password-page'
 import RsvpNotAcceptingMessage from '~/components/website/rsvp-not-accepting-message'
+import { websiteBasePath, websiteHomePath } from '~/lib/website/root-website'
 import { resolveTemplate, TemplateThemeProvider } from '~/templates'
 import { VoyageSiteShell } from '~/templates/voyage/components/site-shell'
 
@@ -63,7 +64,7 @@ export default async function RsvpPage({ params }: RsvpPageProps) {
   if (!loadResult.weddingData.website.isRsvpEnabled) {
     return (
       <TemplateThemeProvider template={template}>
-        <RsvpNotAcceptingMessage basePath={`/w/${websiteSubUrl}`} />
+        <RsvpNotAcceptingMessage basePath={websiteHomePath(websiteSubUrl)} />
       </TemplateThemeProvider>
     )
   }
@@ -76,7 +77,7 @@ export default async function RsvpPage({ params }: RsvpPageProps) {
     <RsvpFormProvider recognizedHousehold={recognizedHousehold}>
       <MainRsvpForm
         weddingData={loadResult.weddingData}
-        basePath={`/w/${websiteSubUrl}`}
+        basePath={websiteHomePath(websiteSubUrl)}
         embedded={template.id === 'voyage' && loadResult.weddingData.websiteBuilderEnabled}
       />
     </RsvpFormProvider>
@@ -87,7 +88,7 @@ export default async function RsvpPage({ params }: RsvpPageProps) {
       {template.id === 'voyage' && loadResult.weddingData.websiteBuilderEnabled ? (
         <VoyageSiteShell
           weddingData={loadResult.weddingData}
-          path={`/w/${websiteSubUrl}`}
+          path={websiteBasePath(websiteSubUrl)}
           current='rsvp'
         >
           {form}

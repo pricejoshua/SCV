@@ -5,6 +5,7 @@ import { loadVisitorWedding } from '~/app/w/[websiteSubUrl]/_lib/load-visitor-we
 import { grantWebsiteAccess } from '~/app/w/[websiteSubUrl]/_lib/website-access'
 import PasswordPage from '~/components/website/password-page'
 import { PersonalizedWelcome } from '~/components/website/personalized-welcome'
+import { websiteBasePath } from '~/lib/website/root-website'
 import { resolveTemplate, TemplateThemeProvider } from '~/templates'
 import { VoyageContentPage } from '~/templates/voyage/components/content-page'
 import { coupleIdentity, isVoyagePage, voyagePages } from '~/templates/voyage/site'
@@ -50,7 +51,11 @@ export default async function VoyagePageRoute({ params }: Props) {
     <TemplateThemeProvider template={template}>
       {invitedHousehold ? <PersonalizedWelcome invitedHousehold={invitedHousehold} /> : null}
       <main>
-        <VoyageContentPage weddingData={weddingData} path={`/w/${websiteSubUrl}`} page={page} />
+        <VoyageContentPage
+          weddingData={weddingData}
+          path={websiteBasePath(websiteSubUrl)}
+          page={page}
+        />
       </main>
     </TemplateThemeProvider>
   )

@@ -46,7 +46,7 @@ export function ClassicSaveTheDate({ weddingData, path }: Readonly<TemplateSurfa
             </p>
             {calendarLinks ? <AddToCalendarButtons {...calendarLinks} /> : null}
             <Link
-              href={path}
+              href={path || '/'}
               className='text-sm tracking-normal underline underline-offset-4 hover:text-primary'
             >
               Visit our website

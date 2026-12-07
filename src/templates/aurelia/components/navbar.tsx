@@ -25,7 +25,7 @@ export function AureliaNavbar({ path, isRsvpEnabled }: Readonly<AureliaNavbarPro
           .map((link) => (
             <li key={link.subPath || 'home'} className='py-2'>
               <Link
-                href={`${path}${link.subPath}`}
+                href={`${path}${link.subPath}` || '/'}
                 className='border-transparent border-b pb-1 text-muted-foreground transition-colors hover:border-primary hover:text-primary'
               >
                 {link.title}

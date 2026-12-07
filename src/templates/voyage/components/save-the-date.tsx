@@ -66,7 +66,7 @@ export function VoyageSaveTheDate({ weddingData, path }: Readonly<TemplateSurfac
           </p>
           {calendarLinks ? <AddToCalendarButtons {...calendarLinks} /> : null}
           <div className='pt-2'>
-            <GhostButtonOnDark href={path}>Visit our website</GhostButtonOnDark>
+            <GhostButtonOnDark href={path || '/'}>Visit our website</GhostButtonOnDark>
           </div>
           {website.isRsvpEnabled ? (
             <Link

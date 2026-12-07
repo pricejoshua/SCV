@@ -98,7 +98,7 @@ export function VoyageNavbar({ monogram, coupleNames, path, current, rsvpEnabled
       </a>
       <div className='mx-auto flex max-w-7xl items-center justify-between gap-3 px-6 py-3 lg:px-10'>
         <Link
-          href={path}
+          href={path || '/'}
           onClick={close}
           aria-label={`${coupleNames} — Home`}
           className='flex min-h-11 shrink-0 flex-col justify-center'
@@ -183,7 +183,7 @@ export function VoyageNavbar({ monogram, coupleNames, path, current, rsvpEnabled
           }`}
         >
           <Link
-            href={path}
+            href={path || '/'}
             onClick={close}
             className={linkClass}
             aria-current={current === 'home' ? 'page' : undefined}

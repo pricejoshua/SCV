@@ -27,7 +27,7 @@ import type { TemplateMeta } from '~/templates/catalog'
  */
 export type TemplateSurfaceProps = {
   weddingData: WeddingPageData
-  /** Base public path for the website, e.g. `/w/janeandjohn`. */
+  /** Base public path for the website, e.g. `/w/janeandjohn`, or `''` for the root-domain wedding. */
   path: string
   /** Optional intro copy from the HOME website section. */
   introText?: string

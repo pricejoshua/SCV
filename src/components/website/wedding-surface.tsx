@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation'
+import { websiteBasePath } from '~/lib/website/root-website'
 import type { WeddingPageData } from '~/server/domains/website/website.types'
 import { resolveTemplate, TemplateThemeProvider } from '~/templates'
 
@@ -26,7 +27,7 @@ export default function WeddingSurface({
     notFound()
   }
 
-  const path = `/w/${websiteSubUrl}`
+  const path = websiteBasePath(websiteSubUrl)
   const introText = weddingData.website.introText.trim() ? weddingData.website.introText : undefined
   const template = resolveTemplate(weddingData.website.templateId)
   const Surface = template.components[surface]

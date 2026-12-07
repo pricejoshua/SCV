@@ -41,7 +41,7 @@ export function VoyageSiteShell({
           className='pointer-events-none absolute -right-8 bottom-0 hidden h-48 w-auto opacity-50 lg:block'
         />
         <div className='relative mx-auto flex max-w-6xl flex-col items-center gap-6 text-center'>
-          <Link href={path} className={`${headingFont} text-3xl`}>
+          <Link href={path || '/'} className={`${headingFont} text-3xl`}>
             {identity.coupleNames}
           </Link>
           <HeartRule />
@@ -50,7 +50,7 @@ export function VoyageSiteShell({
             className='flex max-w-3xl flex-wrap justify-center gap-x-5 gap-y-1'
           >
             <Link
-              href={path}
+              href={path || '/'}
               className={`${labelFont} inline-flex min-h-11 items-center text-[0.62rem] uppercase tracking-[0.2em] hover:text-primary`}
             >
               Home
@@ -99,7 +99,7 @@ export function VoyagePageHeading({
       />
       <div className='relative mx-auto flex max-w-3xl flex-col items-center gap-3'>
         <Link
-          href={path}
+          href={path || '/'}
           className={`${labelFont} inline-flex min-h-11 items-center text-[0.62rem] text-muted-foreground uppercase tracking-[0.2em] hover:text-primary`}
         >
           ← Home

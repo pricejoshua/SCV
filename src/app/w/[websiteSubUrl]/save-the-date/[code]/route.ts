@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 
 import { householdInviteCookieName, householdInviteCookiePath } from '~/lib/website/cookies'
+import { websiteBasePath } from '~/lib/website/root-website'
 import { householdInviteService } from '~/server/application/household-invite'
 
 type HouseholdInviteCodeRouteProps = {
@@ -17,7 +18,7 @@ export async function GET(request: Request, { params }: HouseholdInviteCodeRoute
   const { websiteSubUrl, code } = await params
   const inviteData = await householdInviteService.getInviteData(websiteSubUrl, code)
 
-  const redirectUrl = new URL(`/w/${websiteSubUrl}/save-the-date`, request.url)
+  const redirectUrl = new URL(`${websiteBasePath(websiteSubUrl)}/save-the-date`, request.url)
   const response = NextResponse.redirect(redirectUrl)
   response.headers.set('X-Robots-Tag', 'noindex, nofollow')
 

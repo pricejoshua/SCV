@@ -81,6 +81,39 @@ const getLegacyWebsiteRedirect = (req: NextRequest): URL | null => {
   return new URL(`/w/${slug}${req.nextUrl.search}`, req.url)
 }
 
+// First path segments of the root wedding's own pages, served at `/<segment>/...`.
+const ROOT_WEBSITE_SUBPAGES = new Set(['rsvp', 'save-the-date'])
+
+const isRootWebsiteSubpage = (segment: string | undefined): boolean =>
+  !!segment && (ROOT_WEBSITE_SUBPAGES.has(segment) || isVoyagePage(segment))
+
+/** `/rsvp`, `/story`, ... render the root wedding's pages for everyone. */
+const getRootWebsiteSubpageRewrite = (req: NextRequest): URL | null => {
+  const slug = getRootWebsiteSubUrl()
+  if (!slug) return null
+  const segments = req.nextUrl.pathname.split('/').filter(Boolean)
+  if (!isRootWebsiteSubpage(segments[0])) return null
+  const target = `/w/${slug}/${segments.join('/')}`
+  if (!isPublicWebsitePath(target)) return null
+  return new URL(`${target}${req.nextUrl.search}`, req.url)
+}
+
+/**
+ * Old `/w/<root slug>/...` links move to the root domain. The bare home page
+ * only moves for signed-out visitors, since signed-in users see the dashboard
+ * at `/` and preview their site at `/w/<slug>`.
+ */
+const getRootWebsiteCanonicalRedirect = (req: NextRequest): URL | null => {
+  const slug = getRootWebsiteSubUrl()
+  if (!slug) return null
+  const segments = req.nextUrl.pathname.split('/').filter(Boolean)
+  if (segments[0] !== 'w' || segments[1] !== slug) return null
+  const rest = segments.slice(2)
+  if (rest.length === 0 && getSessionCookie(req)) return null
+  if (rest.length > 0 && !isRootWebsiteSubpage(rest[0])) return null
+  return new URL(`/${rest.join('/')}${req.nextUrl.search}`, req.url)
+}
+
 /** Signed-out visitors to `/` see the root wedding; signed-in users keep the dashboard. */
 const getRootWebsiteRewrite = (req: NextRequest): URL | null => {
   if (req.nextUrl.pathname !== '/') return null
@@ -113,6 +146,16 @@ export async function proxy(req: NextRequest) {
     langOverride === 'en' || langOverride === 'es'
       ? langOverride
       : getLocaleFromCountry(req.headers.get('x-vercel-ip-country'))
+
+  const rootWebsiteRedirect = getRootWebsiteCanonicalRedirect(req)
+  if (rootWebsiteRedirect) {
+    return NextResponse.redirect(rootWebsiteRedirect, 308)
+  }
+
+  const rootSubpageRewrite = getRootWebsiteSubpageRewrite(req)
+  if (rootSubpageRewrite) {
+    return buildLocaleResponse(req, locale, rootSubpageRewrite)
+  }
 
   if (isPublicPath(pathname)) {
     return buildLocaleResponse(req, locale, getRootWebsiteRewrite(req) ?? undefined)

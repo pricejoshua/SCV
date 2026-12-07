@@ -75,7 +75,7 @@ export function VoyageInvitation({ weddingData, path }: Readonly<TemplateSurface
             </div>
           ) : (
             <Link
-              href={path}
+              href={path || '/'}
               className={`${labelFont} pt-2 text-[#B15C41] text-[0.64rem] uppercase tracking-[0.26em] underline-offset-4 hover:underline`}
             >
               Visit our website

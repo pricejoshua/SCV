@@ -5,10 +5,11 @@ const mockRewrite = jest.fn((_url: URL, _init?: unknown) => ({
   cookies: { set: jest.fn() },
 }))
 const mockNext = jest.fn(() => ({ headers: new Headers(), cookies: { set: jest.fn() } }))
+const mockRedirect = jest.fn((_url: URL, _status?: number) => ({}))
 
 jest.mock('next/server', () => ({
   NextResponse: {
-    redirect: jest.fn(),
+    redirect: (url: URL, status?: number) => mockRedirect(url, status),
     rewrite: (url: URL, init?: unknown) => mockRewrite(url, init),
     next: () => mockNext(),
   },
@@ -20,6 +21,8 @@ jest.mock('better-auth/cookies', () => ({
 }))
 
 import { householdInviteCookiePath, websiteCookiePath } from '~/lib/website/cookies'
+import { computePublicWebsiteUrl } from '~/lib/website/public-url'
+import { websiteBasePath, websiteHomePath } from '~/lib/website/root-website'
 import { proxy } from '~/proxy'
 
 const request = (pathname: string, search = ''): NextRequest =>
@@ -34,6 +37,7 @@ describe('wedding website at the root domain', () => {
   beforeEach(() => {
     mockRewrite.mockClear()
     mockNext.mockClear()
+    mockRedirect.mockClear()
     mockGetSessionCookie.mockReset()
   })
   afterEach(() => {
@@ -82,5 +86,56 @@ describe('wedding website at the root domain', () => {
     expect(websiteCookiePath('someone-else')).toBe('/w/someone-else')
     delete process.env.ROOT_WEBSITE_SUBURL
     expect(householdInviteCookiePath('josh-and-rebekah')).toBe('/w/josh-and-rebekah')
+  })
+
+  it('serves the root wedding subpages at the root for everyone', async () => {
+    process.env.ROOT_WEBSITE_SUBURL = 'josh-and-rebekah'
+    await proxy(request('/rsvp', '?x=1'))
+    mockGetSessionCookie.mockReturnValue('token')
+    await proxy(request('/save-the-date/abc123'))
+    await proxy(request('/story'))
+    expect(mockRewrite.mock.calls.map(([url]) => url.toString())).toEqual([
+      'https://example.com/w/josh-and-rebekah/rsvp?x=1',
+      'https://example.com/w/josh-and-rebekah/save-the-date/abc123',
+      'https://example.com/w/josh-and-rebekah/story',
+    ])
+  })
+
+  it('does not claim subpage paths without a root wedding', async () => {
+    await proxy(request('/rsvp'))
+    expect(mockRewrite).not.toHaveBeenCalled()
+  })
+
+  it('redirects old /w/<root slug> links to the root domain', async () => {
+    process.env.ROOT_WEBSITE_SUBURL = 'josh-and-rebekah'
+    await proxy(request('/w/josh-and-rebekah/rsvp', '?x=1'))
+    await proxy(request('/w/josh-and-rebekah'))
+    expect(mockRedirect.mock.calls.map(([url]) => url.toString())).toEqual([
+      'https://example.com/rsvp?x=1',
+      'https://example.com/',
+    ])
+  })
+
+  it('keeps /w/<root slug> as the signed-in preview and leaves other weddings alone', async () => {
+    process.env.ROOT_WEBSITE_SUBURL = 'josh-and-rebekah'
+    await proxy(request('/w/someone-else/rsvp'))
+    mockGetSessionCookie.mockReturnValue('token')
+    await proxy(request('/w/josh-and-rebekah'))
+    expect(mockRedirect).not.toHaveBeenCalled()
+  })
+
+  it('builds root-domain links for the root wedding only', () => {
+    process.env.ROOT_WEBSITE_SUBURL = 'josh-and-rebekah'
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL
+    process.env.NEXT_PUBLIC_APP_URL = 'https://joshuaandrebekah.com/'
+    expect(websiteBasePath('josh-and-rebekah')).toBe('')
+    expect(websiteHomePath('josh-and-rebekah')).toBe('/')
+    expect(websiteHomePath('someone-else')).toBe('/w/someone-else')
+    expect(computePublicWebsiteUrl('josh-and-rebekah')).toBe('https://joshuaandrebekah.com')
+    expect(computePublicWebsiteUrl('someone-else')).toBe(
+      'https://joshuaandrebekah.com/w/someone-else'
+    )
+    if (appUrl === undefined) delete process.env.NEXT_PUBLIC_APP_URL
+    else process.env.NEXT_PUBLIC_APP_URL = appUrl
   })
 })

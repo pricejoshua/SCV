@@ -56,7 +56,7 @@ export function AureliaSaveTheDate({ weddingData, path }: Readonly<TemplateSurfa
       </p>
       {calendarLinks ? <AddToCalendarButtons {...calendarLinks} /> : null}
       <Link
-        href={path}
+        href={path || '/'}
         className='text-[0.72rem] text-primary uppercase tracking-[0.3em] underline-offset-4 hover:underline'
       >
         Visit our website
