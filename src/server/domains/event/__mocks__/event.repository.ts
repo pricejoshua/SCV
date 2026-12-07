@@ -18,6 +18,7 @@ export const mockEvent: Event = {
   weddingId: 'wedding-123',
   collectRsvp: true,
   allowTagAlongs: false,
+  inviteByDefault: false,
   createdAt: new Date('2024-01-01'),
   updatedAt: new Date('2024-01-01'),
 }

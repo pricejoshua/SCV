@@ -186,6 +186,7 @@ describe('WeddingService', () => {
         venue: 'Beach Resort',
         collectRsvp: false,
         allowTagAlongs: false,
+        inviteByDefault: true,
       })
       expect(mockEnsureSeededFn).toHaveBeenCalledWith('wedding-123')
     })

@@ -87,6 +87,7 @@ export class WeddingService {
         venue: weddingLocation ?? undefined,
         collectRsvp: false,
         allowTagAlongs: false,
+        inviteByDefault: true,
       })
 
       try {

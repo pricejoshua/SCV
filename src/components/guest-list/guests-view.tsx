@@ -1041,6 +1041,7 @@ const SelectedEventTableHeader = ({
       description: event.description ?? undefined,
       eventId: event.id,
       allowTagAlongs: event.allowTagAlongs ?? false,
+      inviteByDefault: event.inviteByDefault ?? false,
     })
     toggleEventForm()
   }

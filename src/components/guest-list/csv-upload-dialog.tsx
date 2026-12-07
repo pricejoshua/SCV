@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import type { Event } from '~/app/utils/shared-types'
+import { getDefaultGuestInvites } from '~/components/forms/guest-form.schema'
 import {
   downloadGuestCsvTemplate,
   type GuestCsvRowOutput,
@@ -148,7 +149,7 @@ export function CsvUploadDialog({ open, onOpenChange, events }: CsvUploadDialogP
 
   const handleImport = () => {
     if (validRows.length === 0) return
-    const invites = Object.fromEntries(events.map((e) => [e.id, 'Not Invited']))
+    const invites = getDefaultGuestInvites(events)
     const households = validRows.map(({ data }) => ({
       address1: data.address1,
       address2: data.address2,
