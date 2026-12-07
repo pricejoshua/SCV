@@ -11,6 +11,10 @@ import {
   baseHouseholdFields,
   giftInputSchema,
   guestPartyInputSchema,
+  hasOnePrimaryContact,
+  hasPartyEmail,
+  partyEmailRule,
+  primaryContactRule,
 } from '~/server/domains/household/household.validator'
 
 /**
@@ -31,18 +35,9 @@ const baseHouseholdFormSchema = baseHouseholdFields.extend({
  * Full form schema with primary contact validation
  * Reuses validation logic from server-side household validators
  */
-export const HouseholdFormSchema = baseHouseholdFormSchema.refine(
-  (data) => {
-    // Ensure exactly one non-tag-along guest is marked as primary contact
-    const invitedGuests = data.guestParty.filter((guest) => !guest.isTagAlong)
-    const primaryContacts = invitedGuests.filter((guest) => guest.isPrimaryContact)
-    return primaryContacts.length === 1
-  },
-  {
-    message: 'Exactly one guest must be marked as primary contact',
-    path: ['guestParty'],
-  }
-)
+export const HouseholdFormSchema = baseHouseholdFormSchema
+  .refine(hasOnePrimaryContact, primaryContactRule)
+  .refine(hasPartyEmail, partyEmailRule)
 
 // Export types - use output type for react-hook-form (after defaults applied)
 // zodResolver handles the input type internally, form values use output type

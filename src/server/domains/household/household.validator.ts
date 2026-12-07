@@ -42,25 +42,47 @@ export const baseHouseholdFields = z.object({
   likelihoodOfAttending: z.number().int().min(1).max(5).nullish().optional(),
 })
 
+type GuestPartyRuleInput = {
+  guestParty: Array<{ isTagAlong?: boolean; isPrimaryContact?: boolean; email?: string | null }>
+}
+
+/** Exactly one non-tag-along guest must be the primary contact */
+export const hasOnePrimaryContact = (data: GuestPartyRuleInput) =>
+  data.guestParty.filter((guest) => !guest.isTagAlong && guest.isPrimaryContact).length === 1
+
+export const primaryContactRule = {
+  message: 'Exactly one guest must be marked as primary contact',
+  path: ['guestParty'],
+}
+
+/** At least one guest in the party must have an email */
+export const hasPartyEmail = (data: GuestPartyRuleInput) =>
+  data.guestParty.some((guest) => !!guest.email)
+
+export const partyEmailRule = {
+  message: 'At least one guest in the party needs an email',
+  path: ['guestParty'],
+}
+
+const householdWithGuestsFields = baseHouseholdFields.extend({
+  guestParty: z.array(guestPartyInputSchema).min(1, 'At least one guest is required'),
+})
+
 /**
- * Schema for creating a household
+ * Schema for creating a household (manual add form)
  */
-export const createHouseholdSchema = baseHouseholdFields
-  .extend({
-    guestParty: z.array(guestPartyInputSchema).min(1, 'At least one guest is required'),
-  })
-  .refine(
-    (data) => {
-      // Ensure exactly one non-tag-along guest is marked as primary contact
-      const invitedGuests = data.guestParty.filter((guest) => !guest.isTagAlong)
-      const primaryContacts = invitedGuests.filter((guest) => guest.isPrimaryContact)
-      return primaryContacts.length === 1
-    },
-    {
-      message: 'Exactly one guest must be marked as primary contact',
-      path: ['guestParty'],
-    }
-  )
+export const createHouseholdSchema = householdWithGuestsFields
+  .refine(hasOnePrimaryContact, primaryContactRule)
+  .refine(hasPartyEmail, partyEmailRule)
+
+/**
+ * CSV-imported household: the email rule is not enforced here, since one
+ * email-less row would otherwise reject the whole import.
+ */
+export const importedHouseholdSchema = householdWithGuestsFields.refine(
+  hasOnePrimaryContact,
+  primaryContactRule
+)
 
 /**
  * Schema for updating a household
@@ -72,18 +94,8 @@ export const updateHouseholdSchema = baseHouseholdFields
     deletedGuests: z.array(z.number()).optional(),
     gifts: z.array(giftInputSchema),
   })
-  .refine(
-    (data) => {
-      // Ensure exactly one non-tag-along guest is marked as primary contact
-      const invitedGuests = data.guestParty.filter((guest) => !guest.isTagAlong)
-      const primaryContacts = invitedGuests.filter((guest) => guest.isPrimaryContact)
-      return primaryContacts.length === 1
-    },
-    {
-      message: 'Exactly one guest must be marked as primary contact',
-      path: ['guestParty'],
-    }
-  )
+  .refine(hasOnePrimaryContact, primaryContactRule)
+  .refine(hasPartyEmail, partyEmailRule)
 
 /**
  * Schema for deleting a household
@@ -120,7 +132,7 @@ export const householdIdSchema = z.object({
  */
 export const bulkCreateHouseholdsSchema = z.object({
   households: z
-    .array(createHouseholdSchema)
+    .array(importedHouseholdSchema)
     .min(1, 'At least one household is required')
     .max(500, 'Cannot import more than 500 households at once'),
 })

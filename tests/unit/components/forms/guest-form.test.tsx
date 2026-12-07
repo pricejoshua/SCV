@@ -440,6 +440,7 @@ describe('GuestForm - Common Use Cases', () => {
       // Fill in one guest
       act(() => {
         result.current.setValue('guestParty.0.firstName', 'John')
+        result.current.setValue('guestParty.0.email', 'john@example.com')
         result.current.setValue('guestParty.0.lastName', 'Doe')
         result.current.setValue('guestParty.0.isPrimaryContact', true)
       })
@@ -508,6 +509,7 @@ describe('GuestForm - Common Use Cases', () => {
       // Fill in first guest
       act(() => {
         result.current.form.setValue('guestParty.0.firstName', 'John')
+        result.current.form.setValue('guestParty.0.email', 'john@example.com')
         result.current.form.setValue('guestParty.0.lastName', 'Doe')
         result.current.form.setValue('guestParty.0.isPrimaryContact', true)
       })
@@ -570,6 +572,7 @@ describe('GuestForm - Common Use Cases', () => {
       // Fill in first guest
       act(() => {
         result.current.form.setValue('guestParty.0.firstName', 'John')
+        result.current.form.setValue('guestParty.0.email', 'john@example.com')
         result.current.form.setValue('guestParty.0.lastName', 'Doe')
         result.current.form.setValue('guestParty.0.isPrimaryContact', false) // NOT primary
       })
@@ -624,6 +627,7 @@ describe('GuestForm - Common Use Cases', () => {
       // Fill in guest with tags
       act(() => {
         result.current.setValue('guestParty.0.firstName', 'John')
+        result.current.setValue('guestParty.0.email', 'john@example.com')
         result.current.setValue('guestParty.0.lastName', 'Doe')
         result.current.setValue('guestParty.0.isPrimaryContact', true)
         result.current.setValue('guestParty.0.tagIds', validTagIds)
@@ -681,6 +685,7 @@ describe('GuestForm - Common Use Cases', () => {
       // Change only the name (not tags)
       act(() => {
         result.current.setValue('guestParty.0.firstName', 'Jonathan', { shouldDirty: true })
+        result.current.setValue('guestParty.0.email', 'john@example.com')
       })
 
       // Tags should be untouched in the full form data
@@ -756,6 +761,7 @@ describe('GuestForm - Common Use Cases', () => {
       // Fill in guest without tags
       act(() => {
         result.current.setValue('guestParty.0.firstName', 'John')
+        result.current.setValue('guestParty.0.email', 'john@example.com')
         result.current.setValue('guestParty.0.lastName', 'Doe')
         result.current.setValue('guestParty.0.isPrimaryContact', true)
         result.current.setValue('guestParty.0.tagIds', [])
@@ -911,11 +917,11 @@ describe('GuestForm - Common Use Cases', () => {
         return { form, append }
       })
 
-      // Fill in first guest WITHOUT contact info
+      // First guest has the party's email; second guest has no contact info
       act(() => {
         result.current.form.setValue('guestParty.0.firstName', 'John')
         result.current.form.setValue('guestParty.0.lastName', 'Doe')
-        result.current.form.setValue('guestParty.0.email', null)
+        result.current.form.setValue('guestParty.0.email', 'john@example.com')
         result.current.form.setValue('guestParty.0.phone', null)
         result.current.form.setValue('guestParty.0.isPrimaryContact', true)
       })
@@ -946,7 +952,7 @@ describe('GuestForm - Common Use Cases', () => {
       expect(result.current.form.formState.errors).toEqual({})
 
       const data = result.current.form.getValues()
-      expect(data.guestParty[0]?.email).toBeNull()
+      expect(data.guestParty[0]?.email).toBe('john@example.com')
       expect(data.guestParty[0]?.phone).toBeNull()
       expect(data.guestParty[1]?.email).toBeNull()
       expect(data.guestParty[1]?.phone).toBeNull()

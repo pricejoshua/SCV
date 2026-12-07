@@ -70,11 +70,14 @@ export class CommunicationLogService {
     // Invitations → INVITATION_SENT and RSVP_RECEIVED entries
     for (const inv of invitations) {
       const eventName = inv.event.name
-      const guestName = `${inv.guest.firstName} ${inv.guest.lastName}`
+      const guestName = `${inv.guest.firstName} ${inv.guest.lastName}`.trim()
+
+      // Invitation rows are guest-list membership, not a record of anything sent.
+      if (inv.rsvp === 'Not Invited') continue
 
       entries.push({
         type: 'INVITATION_SENT',
-        message: `Invitation sent for ${eventName}`,
+        message: `${guestName} added to the ${eventName} guest list`,
         date: inv.invitedAt,
         eventId: inv.eventId,
         eventName,
