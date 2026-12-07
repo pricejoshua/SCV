@@ -77,7 +77,10 @@ export class CommunicationLogService {
 
       entries.push({
         type: 'INVITATION_SENT',
-        message: `${guestName} added to the ${eventName} guest list`,
+        // Nothing records an invite going out, so until the guest RSVPs they're awaiting one.
+        message: inv.submittedAt
+          ? `${guestName} added to the ${eventName} guest list`
+          : `${guestName} added to the ${eventName} guest list, awaiting invitation`,
         date: inv.invitedAt,
         eventId: inv.eventId,
         eventName,

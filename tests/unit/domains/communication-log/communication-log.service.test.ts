@@ -149,7 +149,7 @@ describe('CommunicationLogService', () => {
 
       expect(result).toHaveLength(1)
       expect(result[0].type).toBe('INVITATION_SENT')
-      expect(result[0].message).toBe('Jane Doe added to the Ceremony guest list')
+      expect(result[0].message).toBe('Jane Doe added to the Ceremony guest list, awaiting invitation')
     })
 
     it('skips events the guest is not invited to', async () => {
