@@ -1,5 +1,6 @@
 import Image from 'next/image'
 import Link from 'next/link'
+import { storySides } from '~/templates/shared/story-sides'
 import type { TemplateSurfaceProps } from '~/templates/types'
 import { Decor } from '~/templates/voyage/components/decor'
 import { VoyageFlightSearch } from '~/templates/voyage/components/flight-search'
@@ -35,6 +36,9 @@ export function VoyageHome({ weddingData, path, introText }: Readonly<TemplateSu
   const destination = sectionOf(weddingData.sections, 'DESTINATION')
   const story = sectionOf(weddingData.sections, 'OUR_STORY')
   const registry = sectionOf(weddingData.sections, 'REGISTRY')
+  const storyTeaser = story
+    ? story.content.body.trim() || storySides(story.content)[0]?.body.trim()
+    : undefined
   const faq = sectionOf(weddingData.sections, 'FAQ')
   const deadline = faq?.content.items.find((item) =>
     /(?:when|deadline).*rsvp|rsvp.*(?:when|deadline)/i.test(item.question)
@@ -136,16 +140,16 @@ export function VoyageHome({ weddingData, path, introText }: Readonly<TemplateSu
       </nav>
       {destination ? <VoyageDestination content={destination.content} /> : null}
       <VoyageWeekend events={weddingData.events} path={path} summary />
-      {story?.content.body ? (
+      {storyTeaser ? (
         <Band tone='cream'>
           <div className='grid items-center gap-10 md:grid-cols-2'>
             <div className='space-y-6'>
               <Eyebrow>Our story</Eyebrow>
               <h2 className={`${headingFont} text-4xl sm:text-5xl`}>The journey to here</h2>
               <p className={`${bodyFont} text-lg text-muted-foreground leading-8`}>
-                {story.content.body.length > 280
-                  ? `${story.content.body.slice(0, 280).replace(/\s+\S*$/, '')}…`
-                  : story.content.body}
+                {storyTeaser.length > 280
+                  ? `${storyTeaser.slice(0, 280).replace(/\s+\S*$/, '')}…`
+                  : storyTeaser}
               </p>
               <OutlineButton href={`${path}/story`}>Read our story</OutlineButton>
             </div>

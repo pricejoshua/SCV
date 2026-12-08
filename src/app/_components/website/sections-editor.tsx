@@ -23,6 +23,7 @@ import type {
   OurStorySectionContent,
   RegistrySectionContent,
   SaveTheDateSectionContent,
+  StorySide,
   TimelineSectionContent,
   TravelSectionContent,
   WebsiteSection,
@@ -215,6 +216,77 @@ function ProseFields({
           onChange={(event) => onChange({ ...content, body: event.target.value })}
           placeholder='Write a few paragraphs. Separate paragraphs with a blank line.'
         />
+      </div>
+      <StorySidesFields content={content} onChange={onChange} />
+    </div>
+  )
+}
+
+const EMPTY_SIDE: StorySide = { name: '', body: '' }
+
+/** Two fixed slots for each partner's version of the story. */
+function StorySidesFields({
+  content,
+  onChange,
+}: {
+  content: OurStorySectionContent
+  onChange: (content: WebsiteSectionContent) => void
+}) {
+  const sides = [content.sides?.[0] ?? EMPTY_SIDE, content.sides?.[1] ?? EMPTY_SIDE]
+  const updateSide = (index: number, patch: Partial<StorySide>) => {
+    const next = sides.map((side, i) => (i === index ? { ...side, ...patch } : side))
+    const isEmpty = next.every(
+      (side) => !side.name && !side.heading && !side.body && !side.imageUrl
+    )
+    onChange({ ...content, sides: isEmpty ? undefined : next })
+  }
+
+  return (
+    <div className='space-y-3 border-border/70 border-t pt-3'>
+      <div className='space-y-1'>
+        <span className={labelClass}>Two sides of the story (optional)</span>
+        <p className='font-sans text-muted-foreground text-sm leading-6'>
+          Each of you tells it your way. Shown side by side under the story above (stacked on
+          phones). Leave a side blank to hide it.
+        </p>
+      </div>
+      <div className='grid gap-3 md:grid-cols-2'>
+        {sides.map((side, index) => (
+          <div
+            // biome-ignore lint/suspicious/noArrayIndexKey: two fixed slots
+            key={index}
+            className='space-y-2 rounded-[8px] border border-border/70 p-3'
+          >
+            <Input
+              value={side.name}
+              maxLength={80}
+              placeholder={index === 0 ? 'Whose side (e.g. Joshua)' : 'Whose side (e.g. Rebekah)'}
+              onChange={(event) => updateSide(index, { name: event.target.value })}
+            />
+            <Input
+              value={side.heading ?? ''}
+              maxLength={120}
+              placeholder='Sub-heading (optional, e.g. How I remember it)'
+              onChange={(event) => updateSide(index, { heading: event.target.value || undefined })}
+            />
+            <Textarea
+              value={side.body}
+              maxLength={4000}
+              rows={6}
+              placeholder='Their version. Separate paragraphs with a blank line.'
+              onChange={(event) => updateSide(index, { body: event.target.value })}
+            />
+            <div className='space-y-1.5'>
+              <span className={labelClass}>Photo (optional)</span>
+              <SingleImageUpload
+                value={side.imageUrl ?? null}
+                onChange={(url) => updateSide(index, { imageUrl: url ?? undefined })}
+                aspectClassName='aspect-square max-w-[8rem]'
+                label='Add photo'
+              />
+            </div>
+          </div>
+        ))}
       </div>
     </div>
   )

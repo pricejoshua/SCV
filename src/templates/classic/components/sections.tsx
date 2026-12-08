@@ -23,6 +23,7 @@ import type {
   WeddingPartySectionContent,
 } from '~/server/domains/website-section/website-section.types'
 import { splitParagraphs } from '~/templates/shared/prose'
+import { hasStoryContent, storySides } from '~/templates/shared/story-sides'
 
 function Heading({ children }: { children: string }) {
   return <h3 className='text-4xl lowercase tracking-widest'>{children}</h3>
@@ -43,10 +44,50 @@ function ProseBlock({ text }: { text: string }) {
 }
 
 function OurStory({ content }: { content: OurStorySectionContent }) {
+  if (!hasStoryContent(content)) {
+    return null
+  }
+  const sides = storySides(content)
   return (
     <section id='our-story' className='flex flex-col items-center gap-6'>
       <Heading>{content.heading}</Heading>
       <ProseBlock text={content.body} />
+      {sides.length > 0 ? (
+        <div
+          className={`grid w-full max-w-4xl gap-10 px-6 ${sides.length > 1 ? 'md:grid-cols-2' : 'max-w-2xl'}`}
+        >
+          {sides.map((side, index) => (
+            <article
+              // biome-ignore lint/suspicious/noArrayIndexKey: at most two fixed sides
+              key={index}
+              className='flex flex-col items-center gap-4 text-center'
+            >
+              {side.imageUrl ? (
+                <div className='relative h-32 w-32 overflow-hidden rounded-full'>
+                  <Image
+                    src={side.imageUrl}
+                    fill
+                    sizes='8rem'
+                    className='object-cover'
+                    alt={side.name}
+                  />
+                </div>
+              ) : null}
+              {side.name ? (
+                <span className='text-2xl lowercase tracking-widest'>{side.name}</span>
+              ) : null}
+              {side.heading ? (
+                <span className='font-thin text-lg italic tracking-normal'>{side.heading}</span>
+              ) : null}
+              <div className='space-y-4 text-left text-lg leading-8 tracking-normal'>
+                {splitParagraphs(side.body).map((paragraph) => (
+                  <p key={paragraph}>{paragraph}</p>
+                ))}
+              </div>
+            </article>
+          ))}
+        </div>
+      ) : null}
     </section>
   )
 }

@@ -8,6 +8,16 @@ import {
 } from '~/server/domains/website-section/website-section.validator'
 
 describe('section content validation', () => {
+  it('accepts up to two story sides', () => {
+    const side = { name: 'Joshua', body: 'My version' }
+    expect(
+      isValidSectionContent('OUR_STORY', { heading: 'Us', body: '', sides: [side, side] })
+    ).toBe(true)
+    expect(
+      isValidSectionContent('OUR_STORY', { heading: 'Us', body: '', sides: [side, side, side] })
+    ).toBe(false)
+  })
+
   it('parses valid content for every section type', () => {
     expect(parseSectionContent('HOME', { introText: 'hi' })).toEqual({ introText: 'hi' })
     expect(parseSectionContent('OUR_STORY', { heading: 'Us', body: 'Story' })).toEqual({

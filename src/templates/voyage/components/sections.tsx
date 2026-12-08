@@ -18,6 +18,7 @@ import type {
   FaqSectionContent,
   OurStorySectionContent,
   RegistrySectionContent,
+  StorySide,
   TimelineSectionContent,
   TravelSectionContent,
   TravelStay,
@@ -26,6 +27,7 @@ import type {
   WeddingPartySectionContent,
 } from '~/server/domains/website-section/website-section.types'
 import { splitParagraphs } from '~/templates/shared/prose'
+import { hasStoryContent, storySides } from '~/templates/shared/story-sides'
 import { Decor, type DecorName } from '~/templates/voyage/components/decor'
 import {
   BotanicalSprig,
@@ -117,8 +119,19 @@ export function VoyageOurStory({
   content: OurStorySectionContent
   imageUrl?: string | null
 }) {
-  if (!content.body.trim()) {
+  if (!hasStoryContent(content)) {
     return null
+  }
+  const sides = storySides(content)
+  if (!content.body.trim()) {
+    return (
+      <Band id='our-story' className='overflow-hidden'>
+        <div className='flex flex-col gap-14'>
+          <CenteredHead eyebrow='About Us' heading={content.heading} />
+          <VoyageStorySides sides={sides} />
+        </div>
+      </Band>
+    )
   }
   return (
     <Band id='our-story' className='overflow-hidden'>
@@ -161,7 +174,57 @@ export function VoyageOurStory({
           </div>
         </div>
       </div>
+      {sides.length > 0 ? (
+        <div className='mt-20 flex flex-col gap-12'>
+          <div className='flex flex-col items-center gap-3 text-center'>
+            <Eyebrow>Two sides of the story</Eyebrow>
+            <HeartRule />
+          </div>
+          <VoyageStorySides sides={sides} />
+        </div>
+      ) : null}
     </Band>
+  )
+}
+
+/** Each partner's version of the story, side by side (stacked on mobile). */
+function VoyageStorySides({ sides }: { sides: StorySide[] }) {
+  return (
+    <div
+      className={`mx-auto grid w-full gap-10 lg:gap-16 ${sides.length > 1 ? 'md:grid-cols-2' : 'max-w-2xl'}`}
+    >
+      {sides.map((side, index) => (
+        <article
+          // biome-ignore lint/suspicious/noArrayIndexKey: at most two fixed sides
+          key={index}
+          className={`flex flex-col gap-5 ${index === 1 ? 'md:border-[#DDD2C0] md:border-l md:pl-10 lg:pl-16' : ''}`}
+        >
+          <div className='flex items-center gap-5'>
+            {side.imageUrl ? (
+              <div className='relative h-20 w-20 shrink-0 overflow-hidden rounded-full border border-[#DDD2C0]'>
+                <Image
+                  src={side.imageUrl}
+                  alt={side.name}
+                  fill
+                  sizes='5rem'
+                  className='object-cover'
+                />
+              </div>
+            ) : null}
+            <div className='flex flex-col gap-1'>
+              {side.name ? (
+                <p className={`${scriptFont} text-4xl text-primary leading-tight`}>{side.name}</p>
+              ) : null}
+              {side.heading ? (
+                <p className={`${headingFont} font-light text-[#1D2320] text-xl`}>{side.heading}</p>
+              ) : null}
+            </div>
+          </div>
+          <GoldRule className='self-start' />
+          <Prose text={side.body} />
+        </article>
+      ))}
+    </div>
   )
 }
 

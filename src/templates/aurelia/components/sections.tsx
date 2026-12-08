@@ -23,6 +23,7 @@ import type {
   WeddingPartySectionContent,
 } from '~/server/domains/website-section/website-section.types'
 import { splitParagraphs } from '~/templates/shared/prose'
+import { hasStoryContent, storySides } from '~/templates/shared/story-sides'
 
 const headingFont = 'font-[family-name:var(--tpl-heading-font)]'
 
@@ -64,9 +65,49 @@ function ProseBlock({ text }: { text: string }) {
 }
 
 function OurStory({ content }: { content: OurStorySectionContent }) {
+  if (!hasStoryContent(content)) {
+    return null
+  }
+  const sides = storySides(content)
   return (
     <SectionShell id='our-story' eyebrow='Our Story' heading={content.heading}>
       <ProseBlock text={content.body} />
+      {sides.length > 0 ? (
+        <div className={`grid w-full gap-6 ${sides.length > 1 ? 'md:grid-cols-2' : 'max-w-2xl'}`}>
+          {sides.map((side, index) => (
+            <article
+              // biome-ignore lint/suspicious/noArrayIndexKey: at most two fixed sides
+              key={index}
+              className='flex flex-col items-center gap-3 rounded-[20px] border border-border bg-card px-6 py-7'
+            >
+              {side.imageUrl ? (
+                <div className='relative h-24 w-24 overflow-hidden rounded-full border border-border'>
+                  <Image
+                    src={side.imageUrl}
+                    fill
+                    sizes='6rem'
+                    className='object-cover'
+                    alt={side.name}
+                  />
+                </div>
+              ) : null}
+              {side.name ? (
+                <span className='text-[0.62rem] text-accent uppercase tracking-[0.4em]'>
+                  {side.name}
+                </span>
+              ) : null}
+              {side.heading ? (
+                <p className={`${headingFont} text-2xl text-foreground italic`}>{side.heading}</p>
+              ) : null}
+              <div className='space-y-4 text-left text-base text-muted-foreground leading-8'>
+                {splitParagraphs(side.body).map((paragraph) => (
+                  <p key={paragraph}>{paragraph}</p>
+                ))}
+              </div>
+            </article>
+          ))}
+        </div>
+      ) : null}
     </SectionShell>
   )
 }

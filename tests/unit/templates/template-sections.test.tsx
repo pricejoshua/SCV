@@ -57,6 +57,34 @@ describe.each([
     expect(screen.getByText('Then everything changed.')).toBeInTheDocument()
   })
 
+  it('renders both sides of the story, skipping blank sides', () => {
+    const twoSided: WebsiteSection = {
+      ...ourStory,
+      content: {
+        heading: 'Our Story',
+        body: '',
+        sides: [
+          { name: 'Joshua', heading: 'How I remember it', body: 'She hopped the tracks.' },
+          { name: 'Rebekah', body: 'He was late.' },
+        ],
+      },
+    }
+    render(<Sections sections={[twoSided]} />)
+    expect(screen.getByText('Joshua')).toBeInTheDocument()
+    expect(screen.getByText('How I remember it')).toBeInTheDocument()
+    expect(screen.getByText('She hopped the tracks.')).toBeInTheDocument()
+    expect(screen.getByText('He was late.')).toBeInTheDocument()
+  })
+
+  it('omits the story when the body and every side are blank', () => {
+    const blank: WebsiteSection = {
+      ...ourStory,
+      content: { heading: 'Our Story', body: ' ', sides: [{ name: 'Joshua', body: '' }] },
+    }
+    render(<Sections sections={[blank]} />)
+    expect(screen.queryByText('Our Story')).not.toBeInTheDocument()
+  })
+
   it('renders wedding party members and registry links', () => {
     render(<Sections sections={[party, registry]} />)
     expect(screen.getByText('Sam')).toBeInTheDocument()

@@ -35,9 +35,24 @@ export type HomeSectionContent = {
   headlineAccent?: string
 }
 
+/** One partner's telling of the story, e.g. "Joshua's side". */
+export type StorySide = {
+  /** Whose side this is, e.g. "Joshua". */
+  name: string
+  /** Optional sub-heading, e.g. "How I remember it". */
+  heading?: string
+  body: string
+  imageUrl?: string
+}
+
 export type OurStorySectionContent = {
   heading: string
   body: string
+  /**
+   * Optional "two sides of the story": each partner's own version, rendered
+   * side by side (stacked on mobile) beneath the shared body.
+   */
+  sides?: StorySide[]
 }
 
 export type TimelineMilestone = {

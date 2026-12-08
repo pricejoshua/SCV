@@ -27,11 +27,6 @@ export const homeSectionContentSchema = z.object({
   headlineAccent: z.string().max(40, 'Emphasis must be 40 characters or fewer').optional(),
 })
 
-export const ourStorySectionContentSchema = z.object({
-  heading: z.string().max(120, 'Heading must be 120 characters or fewer'),
-  body: z.string().max(4000, 'Story must be 4000 characters or fewer'),
-})
-
 export const weddingPartySectionContentSchema = z.object({
   heading: z.string().max(120, 'Heading must be 120 characters or fewer'),
   members: z
@@ -61,6 +56,22 @@ const optionalLinkUrlSchema = z
   .url('Enter a valid URL')
   .max(1000, 'URL must be 1000 characters or fewer')
   .optional()
+
+export const ourStorySectionContentSchema = z.object({
+  heading: z.string().max(120, 'Heading must be 120 characters or fewer'),
+  body: z.string().max(4000, 'Story must be 4000 characters or fewer'),
+  sides: z
+    .array(
+      z.object({
+        name: z.string().max(80, 'Name must be 80 characters or fewer'),
+        heading: z.string().max(120, 'Sub-heading must be 120 characters or fewer').optional(),
+        body: z.string().max(4000, 'Each side must be 4000 characters or fewer'),
+        imageUrl: optionalImageUrlSchema,
+      })
+    )
+    .max(2, 'A story has two sides')
+    .optional(),
+})
 
 export const timelineSectionContentSchema = z.object({
   heading: z.string().max(120, 'Heading must be 120 characters or fewer'),
