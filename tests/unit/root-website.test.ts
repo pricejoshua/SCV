@@ -52,12 +52,11 @@ describe('wedding website at the root domain', () => {
     )
   })
 
-  it('leaves / alone for signed-in users', async () => {
+  it('shows the wedding at / to signed-in users too', async () => {
     process.env.ROOT_WEBSITE_SUBURL = 'josh-and-rebekah'
     mockGetSessionCookie.mockReturnValue('token')
     await proxy(request('/'))
-    expect(mockRewrite).not.toHaveBeenCalled()
-    expect(mockNext).toHaveBeenCalled()
+    expect(mockRewrite.mock.calls[0]?.[0].toString()).toBe('https://example.com/w/josh-and-rebekah')
   })
 
   it('leaves / alone when unset or blank', async () => {
@@ -116,12 +115,13 @@ describe('wedding website at the root domain', () => {
     ])
   })
 
-  it('keeps /w/<root slug> as the signed-in preview and leaves other weddings alone', async () => {
+  it('redirects /w/<root slug> for signed-in users and leaves other weddings alone', async () => {
     process.env.ROOT_WEBSITE_SUBURL = 'josh-and-rebekah'
     await proxy(request('/w/someone-else/rsvp'))
+    expect(mockRedirect).not.toHaveBeenCalled()
     mockGetSessionCookie.mockReturnValue('token')
     await proxy(request('/w/josh-and-rebekah'))
-    expect(mockRedirect).not.toHaveBeenCalled()
+    expect(mockRedirect.mock.calls[0]?.[0].toString()).toBe('https://example.com/')
   })
 
   it('builds root-domain links for the root wedding only', () => {

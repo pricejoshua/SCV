@@ -13,8 +13,6 @@ import { api } from '~/trpc/react'
 
 type WebsiteEditorProps = Readonly<{
   publicUrl: string
-  /** Where signed-in couples open their site: the root domain shows them the dashboard. */
-  previewHref: string
   initialIntroText: string
   initialHeadline: string
   initialHeadlineAccent: string
@@ -25,7 +23,6 @@ export function WebsiteEditor({
   initialHeadline,
   initialHeadlineAccent,
   publicUrl,
-  previewHref,
 }: WebsiteEditorProps) {
   const router = useRouter()
   const [introText, setIntroText] = useState(initialIntroText)
@@ -120,7 +117,7 @@ export function WebsiteEditor({
               {copied ? 'Copied link' : 'Copy public link'}
             </Button>
             <Button asChild variant='outline'>
-              <a href={previewHref} rel='noreferrer' target='_blank'>
+              <a href={publicUrl} rel='noreferrer' target='_blank'>
                 <ExternalLink aria-hidden='true' className='h-4 w-4' />
                 Open public site
               </a>

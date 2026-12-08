@@ -83,7 +83,7 @@ export function WebsiteManager({ initialWebsite, userEmail, defaultSubUrl }: Web
             Copy link
           </Button>
           <Button asChild variant='outline' size='sm'>
-            <a href={`/w/${website.subUrl}`} target='_blank' rel='noreferrer'>
+            <a href={liveUrl} target='_blank' rel='noreferrer'>
               <ExternalLink className='h-3.5 w-3.5' aria-hidden='true' />
               View site
             </a>

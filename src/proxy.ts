@@ -98,27 +98,22 @@ const getRootWebsiteSubpageRewrite = (req: NextRequest): URL | null => {
   return new URL(`${target}${req.nextUrl.search}`, req.url)
 }
 
-/**
- * Old `/w/<root slug>/...` links move to the root domain. The bare home page
- * only moves for signed-out visitors, since signed-in users see the dashboard
- * at `/` and preview their site at `/w/<slug>`.
- */
+/** Old `/w/<root slug>/...` links move to the root domain. */
 const getRootWebsiteCanonicalRedirect = (req: NextRequest): URL | null => {
   const slug = getRootWebsiteSubUrl()
   if (!slug) return null
   const segments = req.nextUrl.pathname.split('/').filter(Boolean)
   if (segments[0] !== 'w' || segments[1] !== slug) return null
   const rest = segments.slice(2)
-  if (rest.length === 0 && getSessionCookie(req)) return null
   if (rest.length > 0 && !isRootWebsiteSubpage(rest[0])) return null
   return new URL(`/${rest.join('/')}${req.nextUrl.search}`, req.url)
 }
 
-/** Signed-out visitors to `/` see the root wedding; signed-in users keep the dashboard. */
+/** Everyone visiting `/` sees the root wedding; the app lives at `/dashboard`. */
 const getRootWebsiteRewrite = (req: NextRequest): URL | null => {
   if (req.nextUrl.pathname !== '/') return null
   const slug = getRootWebsiteSubUrl()
-  if (!slug || getSessionCookie(req)) return null
+  if (!slug) return null
   return new URL(`/w/${slug}${req.nextUrl.search}`, req.url)
 }
 

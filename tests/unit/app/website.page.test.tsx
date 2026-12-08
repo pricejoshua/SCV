@@ -182,7 +182,6 @@ describe('WebsitePage', () => {
 
     expect(mockWebsiteEditor).toHaveBeenCalledWith({
       publicUrl: 'http://localhost:3000/w/existing-site',
-      previewHref: '/w/existing-site',
       initialIntroText: '',
       initialHeadline: '',
       initialHeadlineAccent: '',
@@ -217,7 +216,6 @@ describe('WebsitePage', () => {
 
     expect(mockWebsiteEditor).toHaveBeenCalledWith({
       publicUrl: 'http://localhost:3000/w/existing-site',
-      previewHref: '/w/existing-site',
       initialIntroText: 'Welcome to our wedding weekend.',
       initialHeadline: 'Our Greatest\nAdventure\nBegins',
       initialHeadlineAccent: 'Here.',

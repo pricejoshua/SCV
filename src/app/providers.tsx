@@ -54,6 +54,8 @@ export function Providers({
             router.refresh()
           }}
           Link={Link}
+          // `/` shows the wedding website when ROOT_WEBSITE_SUBURL is set, so land on the app.
+          redirectTo='/dashboard'
           emailOTP
           signUp={signupsEnabled}
           emailVerification={{ otp: true }}
