@@ -1,5 +1,5 @@
 import { TASK_CATEGORIES, type TaskCategoryValue } from '~/lib/constants/task-categories'
-import { type AssignableMember, isAssignedToUser } from '~/lib/task-assignee'
+import { type AssignableMember, isAssignedToUser, splitAssignees } from '~/lib/task-assignee'
 
 import type { MilestoneWithEffectiveStatus } from '~/server/domains/milestone'
 import type { Task } from '~/server/domains/task'
@@ -10,7 +10,7 @@ export type ChecklistFilters = {
   category: TaskCategoryValue | 'all'
   eventId: string | 'all'
   status: ChecklistStatusFilter
-  /** 'all', 'unassigned', 'me', or an assignee name (matched case-insensitively). */
+  /** 'all', 'unassigned', 'me', or one assignee name (matched case-insensitively against each name in the task's list). */
   assignee: string
 }
 
@@ -99,7 +99,9 @@ export function filterTasks(
       filters.assignee !== 'all' &&
       filters.assignee !== 'unassigned' &&
       filters.assignee !== 'me' &&
-      normalizeAssignee(task.assignee) !== normalizeAssignee(filters.assignee)
+      !splitAssignees(task.assignee).some(
+        (name) => normalizeAssignee(name) === normalizeAssignee(filters.assignee)
+      )
     ) {
       return false
     }

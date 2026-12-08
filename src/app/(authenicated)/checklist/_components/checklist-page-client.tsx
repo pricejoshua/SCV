@@ -34,7 +34,7 @@ import {
   TASK_CATEGORY_LABELS,
   type TaskCategoryValue,
 } from '~/lib/constants/task-categories'
-import { getMemberLabel } from '~/lib/task-assignee'
+import { getMemberLabel, splitAssignees } from '~/lib/task-assignee'
 import type { EventWithStats } from '~/server/domains/event'
 import type { MilestoneWithEffectiveStatus } from '~/server/domains/milestone'
 import type { Task } from '~/server/domains/task'
@@ -101,7 +101,10 @@ export function ChecklistPageClient({
       assigneeContext.members.map(getMemberLabel).filter((name): name is string => name !== null),
     [assigneeContext.members]
   )
-  const taskAssignees = useMemo(() => getAssigneeNames(tasks.map((task) => task.assignee)), [tasks])
+  const taskAssignees = useMemo(
+    () => getAssigneeNames(tasks.flatMap((task) => splitAssignees(task.assignee))),
+    [tasks]
+  )
   const assigneeSuggestions = useMemo(
     () => getAssigneeNames([...memberNames, ...taskAssignees]),
     [memberNames, taskAssignees]
@@ -671,9 +674,11 @@ function TaskRow({
           <span className='rounded-md bg-accent px-2 py-0.5 text-accent-foreground'>
             {TASK_CATEGORY_LABELS[task.category]}
           </span>
-          {task.assignee ? (
-            <span className='rounded-md bg-blush px-2 py-0.5 text-foreground'>{task.assignee}</span>
-          ) : null}
+          {splitAssignees(task.assignee).map((name) => (
+            <span key={name} className='rounded-md bg-blush px-2 py-0.5 text-foreground'>
+              {name}
+            </span>
+          ))}
           {dueLabel && (
             <span className='rounded-md bg-secondary px-2 py-0.5 text-secondary-foreground'>
               Due {dueLabel}

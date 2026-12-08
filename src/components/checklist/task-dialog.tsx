@@ -24,6 +24,7 @@ import {
 import { Textarea } from '~/components/ui/textarea'
 import { TASK_CATEGORIES, type TaskCategoryValue } from '~/lib/constants/task-categories'
 import { zodFormResolver } from '~/lib/forms/zod-form-resolver'
+import { getAssigneeCompletions } from '~/lib/task-assignee'
 import type { EventWithStats } from '~/server/domains/event'
 import type { Task } from '~/server/domains/task'
 
@@ -50,7 +51,7 @@ const taskDialogSchema = z.object({
     .optional(),
   description: z.string().max(5000).or(z.literal('')).optional(),
   notes: z.string().max(5000).or(z.literal('')).optional(),
-  assignee: z.string().max(100).or(z.literal('')).optional(),
+  assignee: z.string().max(300).or(z.literal('')).optional(),
 })
 
 type TaskDialogFormData = z.input<typeof taskDialogSchema>
@@ -102,7 +103,9 @@ export function TaskDialog({
     handleSubmit,
     register,
     reset,
+    watch,
   } = form
+  const assigneeCompletions = getAssigneeCompletions(watch('assignee'), assigneeSuggestions)
 
   useEffect(() => {
     if (!open) {
@@ -236,13 +239,13 @@ export function TaskDialog({
               placeholder='e.g., Rebekah, Mom, Best man'
             />
             <datalist id='task-assignee-suggestions'>
-              {assigneeSuggestions.map((name) => (
+              {assigneeCompletions.map((name) => (
                 <option key={name} value={name} />
               ))}
             </datalist>
             <p className='text-muted-foreground text-xs'>
-              Optional. Anyone can be assigned. Pick someone with an account to put it on their own
-              list.
+              Optional. Separate several people with commas. Anyone can be assigned; people with an
+              account also see it on their own list.
             </p>
           </div>
 

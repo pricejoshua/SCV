@@ -36,13 +36,42 @@ export function resolveAssigneeUserId(
   return byFirstName.length === 1 ? (byFirstName[0]?.userId ?? null) : null
 }
 
+/** A task can have several assignees, written as a comma-separated list ("Rebekah, Mom"). */
+export function splitAssignees(assignee: string | null | undefined): string[] {
+  return (assignee ?? '')
+    .split(/[,;]/)
+    .map((name) => name.trim().replace(/\s+/g, ' '))
+    .filter((name) => name.length > 0)
+}
+
+/** True when any one of the task's assignees is this user. */
 export function isAssignedToUser(
   assignee: string | null | undefined,
   userId: string | null | undefined,
   members: ReadonlyArray<AssignableMember>
 ): boolean {
   if (!userId) return false
-  return resolveAssigneeUserId(assignee, members) === userId
+  return splitAssignees(assignee).some((name) => resolveAssigneeUserId(name, members) === userId)
+}
+
+/**
+ * Datalist options for a comma-separated input: each suggestion is the names already typed plus
+ * one more, so picking it appends a name instead of replacing the list.
+ */
+export function getAssigneeCompletions(
+  currentValue: string | null | undefined,
+  suggestions: ReadonlyArray<string>
+): string[] {
+  const value = currentValue ?? ''
+  const lastComma = Math.max(value.lastIndexOf(','), value.lastIndexOf(';'))
+  if (lastComma === -1) return [...suggestions]
+
+  const chosen = splitAssignees(value.slice(0, lastComma))
+  const chosenKeys = new Set(chosen.map((name) => name.toLowerCase()))
+  const prefix = chosen.join(', ')
+  return suggestions
+    .filter((name) => !chosenKeys.has(name.toLowerCase()))
+    .map((name) => (prefix ? `${prefix}, ${name}` : name))
 }
 
 /** Display label for a member in assignee pickers. */

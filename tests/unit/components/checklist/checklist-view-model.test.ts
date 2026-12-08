@@ -84,11 +84,13 @@ describe('checklist-view-model', () => {
       { ...baseTask, id: 'task-rebekah', assignee: 'Rebekah' },
       { ...baseTask, id: 'task-mom', assignee: 'Mom' },
       { ...baseTask, id: 'task-none', assignee: null },
+      { ...baseTask, id: 'task-both', assignee: 'Mom, rebekah' },
     ]
     const base = { category: 'all', eventId: 'all', status: 'all' } as const
 
     expect(filterTasks(tasks, { ...base, assignee: 'rebekah' }).map((t) => t.id)).toEqual([
       'task-rebekah',
+      'task-both',
     ])
     expect(filterTasks(tasks, { ...base, assignee: 'unassigned' }).map((t) => t.id)).toEqual([
       'task-none',

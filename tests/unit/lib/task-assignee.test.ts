@@ -1,4 +1,9 @@
-import { isAssignedToUser, resolveAssigneeUserId } from '~/lib/task-assignee'
+import {
+  getAssigneeCompletions,
+  isAssignedToUser,
+  resolveAssigneeUserId,
+  splitAssignees,
+} from '~/lib/task-assignee'
 
 const members = [
   { userId: 'u-josh', name: 'Joshua Price', email: 'josh@example.com' },
@@ -29,5 +34,26 @@ describe('isAssignedToUser', () => {
     expect(isAssignedToUser('Joshua', 'u-josh', members)).toBe(true)
     expect(isAssignedToUser('Joshua', 'u-rebekah', members)).toBe(false)
     expect(isAssignedToUser('Joshua', null, members)).toBe(false)
+  })
+})
+
+describe('multiple assignees', () => {
+  it('splits on commas and semicolons, dropping blanks', () => {
+    expect(splitAssignees(' Rebekah,  Mom ;, Best   man ')).toEqual(['Rebekah', 'Mom', 'Best man'])
+    expect(splitAssignees(null)).toEqual([])
+  })
+
+  it('counts a task as mine if any assignee is me', () => {
+    expect(isAssignedToUser('Mom, Joshua', 'u-josh', members)).toBe(true)
+    expect(isAssignedToUser('Mom, Rebekah', 'u-josh', members)).toBe(false)
+  })
+
+  it('completes the last name in a comma list', () => {
+    const names = ['Joshua Price', 'Mom', 'Rebekah Smith']
+    expect(getAssigneeCompletions('', names)).toEqual(names)
+    expect(getAssigneeCompletions('mom, Reb', names)).toEqual([
+      'mom, Joshua Price',
+      'mom, Rebekah Smith',
+    ])
   })
 })
