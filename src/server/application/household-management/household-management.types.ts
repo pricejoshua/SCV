@@ -51,7 +51,8 @@ export type UpdateHouseholdWithGuestsInput = {
   zipCode?: string | null
   likelihoodOfAttending?: number | null
   notes?: string | null
-  guestParty: GuestPartyInput[]
+  /** Omit to update only household-level fields; guests are left untouched */
+  guestParty?: GuestPartyInput[]
   deletedGuests?: number[]
   gifts: Array<{
     eventId: string

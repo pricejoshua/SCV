@@ -43,11 +43,12 @@ export const baseHouseholdFields = z.object({
 })
 
 type GuestPartyRuleInput = {
-  guestParty: Array<{ isTagAlong?: boolean; isPrimaryContact?: boolean }>
+  guestParty?: Array<{ isTagAlong?: boolean; isPrimaryContact?: boolean }>
 }
 
-/** Exactly one non-tag-along guest must be the primary contact */
+/** Exactly one non-tag-along guest must be the primary contact (skipped when guests aren't sent) */
 export const hasOnePrimaryContact = (data: GuestPartyRuleInput) =>
+  data.guestParty === undefined ||
   data.guestParty.filter((guest) => !guest.isTagAlong && guest.isPrimaryContact).length === 1
 
 export const primaryContactRule = {
@@ -73,7 +74,8 @@ export const createHouseholdSchema = householdWithGuestsFields.refine(
 export const updateHouseholdSchema = baseHouseholdFields
   .extend({
     householdId: z.string().min(1, 'Household ID is required'),
-    guestParty: z.array(guestPartyInputSchema).min(1, 'At least one guest is required'),
+    // Omit to update only household-level fields (address, notes, likelihood)
+    guestParty: z.array(guestPartyInputSchema).min(1, 'At least one guest is required').optional(),
     deletedGuests: z.array(z.number()).optional(),
     gifts: z.array(giftInputSchema),
   })

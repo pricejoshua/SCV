@@ -1,7 +1,7 @@
 import { Check, Copy } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { type Dispatch, type SetStateAction, useEffect, useMemo, useState } from 'react'
+import { type Dispatch, type SetStateAction, useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import type { Event } from '~/app/utils/shared-types'
 import { AnswersSection } from '~/components/guest-list/answers-section'
@@ -14,7 +14,6 @@ import {
   GuestDetailSections,
 } from '~/components/guest-list/v2/drawer/guest-detail-sections'
 import { Badge } from '~/components/ui/badge'
-import { PhoneInput } from '~/components/ui/phone-input'
 import {
   Select,
   SelectContent,
@@ -31,8 +30,6 @@ import { api } from '~/trpc/react'
 import type { RouterOutputs } from '~/trpc/shared'
 
 export type DrawerDraft = {
-  email: string
-  phone: string
   address1: string
   address2: string
   city: string
@@ -114,7 +111,7 @@ type GuestDetailPanelContentProps = {
   drawerDraft: DrawerDraft
   setDrawerDraft: Dispatch<SetStateAction<DrawerDraft>>
   rsvpManageHref: string
-  onSaveMembers: (nextMembers: HouseholdMemberDraft[]) => Promise<boolean>
+  onSaveMembers: (nextMembers: HouseholdMemberDraft[]) => Promise<string | null>
   onAddNote?: (message: string) => void
   onDeleteNote?: (noteId: string) => void
   onRequestDelete?: () => void
@@ -161,11 +158,6 @@ export function GuestDetailPanelContent(props: Readonly<GuestDetailPanelContentP
     isPrimaryContact: guest.isPrimaryContact,
     isTagAlong: guest.isTagAlong ?? false,
   }))
-
-  const primaryContact = useMemo(
-    () => selectedHousehold.guests.find((guest) => guest.isPrimaryContact),
-    [selectedHousehold]
-  )
 
   const updateDraft = <K extends keyof DrawerDraft>(key: K, value: DrawerDraft[K]) => {
     setDrawerDraft((draft) => ({ ...draft, [key]: value }))
@@ -219,8 +211,6 @@ export function GuestDetailPanelContent(props: Readonly<GuestDetailPanelContentP
           onToggleEdit={() => toggleEditingSection('contactAddress')}
           drawerDraft={drawerDraft}
           updateDraft={updateDraft}
-          primaryContactEmail={primaryContact?.email}
-          primaryContactPhone={primaryContact?.phone}
           selectedHousehold={selectedHousehold}
         />
 
@@ -261,6 +251,9 @@ export function GuestDetailPanelContent(props: Readonly<GuestDetailPanelContentP
                     >
                       {guest.email ?? 'No email'}
                     </p>
+                    {guest.phone ? (
+                      <p className='text-foreground/65 text-xs'>{guest.phone}</p>
+                    ) : null}
                   </div>
                   <div className='flex items-center gap-1.5'>
                     {guest.isPrimaryContact ? (
@@ -498,21 +491,11 @@ type ContactAddressSectionProps = {
   onToggleEdit: () => void
   drawerDraft: DrawerDraft
   updateDraft: DraftUpdater
-  primaryContactEmail: string | null | undefined
-  primaryContactPhone: string | null | undefined
   selectedHousehold: HouseholdWithGuests
 }
 
 function ContactAddressSection(props: Readonly<ContactAddressSectionProps>) {
-  const {
-    isEditing,
-    onToggleEdit,
-    drawerDraft,
-    updateDraft,
-    primaryContactEmail,
-    primaryContactPhone,
-    selectedHousehold,
-  } = props
+  const { isEditing, onToggleEdit, drawerDraft, updateDraft, selectedHousehold } = props
 
   const addressFields = [
     selectedHousehold.address1,
@@ -526,7 +509,7 @@ function ContactAddressSection(props: Readonly<ContactAddressSectionProps>) {
   if (isEditing) {
     return (
       <GuestDetailSection
-        title='Contact & Address'
+        title='Address'
         contentClassName='space-y-3'
         action={
           <button
@@ -539,31 +522,6 @@ function ContactAddressSection(props: Readonly<ContactAddressSectionProps>) {
         }
       >
         <div className='grid grid-cols-1 gap-2 sm:grid-cols-2'>
-          <label className='space-y-1'>
-            <span className='font-mono text-[0.55rem] text-foreground/55 uppercase tracking-widest'>
-              Email
-            </span>
-            <input
-              name='email'
-              type='email'
-              autoComplete='email'
-              value={drawerDraft.email}
-              onChange={(event) => updateDraft('email', event.target.value)}
-              className='h-9 w-full rounded-md border border-border/70 bg-background px-2.5 text-sm'
-            />
-          </label>
-          {/* biome-ignore lint/a11y/noLabelWithoutControl: PhoneInput renders a nested input element */}
-          <label className='space-y-1'>
-            <span className='font-mono text-[0.55rem] text-foreground/55 uppercase tracking-widest'>
-              Phone
-            </span>
-            <PhoneInput
-              name='phone'
-              value={drawerDraft.phone || undefined}
-              onChange={(nextValue) => updateDraft('phone', nextValue ?? '')}
-              className='w-full'
-            />
-          </label>
           <label className='space-y-1 sm:col-span-2'>
             <span className='font-mono text-[0.55rem] text-foreground/55 uppercase tracking-widest'>
               Address 1
@@ -649,32 +607,20 @@ function ContactAddressSection(props: Readonly<ContactAddressSectionProps>) {
 
   return (
     <GuestDetailSection
-      title='Contact & Address'
+      title='Address'
       contentClassName='space-y-3'
       action={
         <button
           type='button'
           onClick={onToggleEdit}
           className='rounded-md border border-border/70 px-2 py-1 font-medium text-primary text-xs hover:bg-primary/5'
-          aria-label='Edit Contact & Address'
+          aria-label='Edit Address'
         >
           Edit
         </button>
       }
     >
       <dl className='grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2'>
-        <div>
-          <dt className='font-mono text-[0.55rem] text-foreground/55 uppercase tracking-widest'>
-            Email
-          </dt>
-          <dd className='text-foreground/85'>{primaryContactEmail ?? 'Not provided'}</dd>
-        </div>
-        <div>
-          <dt className='font-mono text-[0.55rem] text-foreground/55 uppercase tracking-widest'>
-            Phone
-          </dt>
-          <dd className='text-foreground/85'>{primaryContactPhone ?? 'Not provided'}</dd>
-        </div>
         <div className='sm:col-span-2'>
           <dt className='font-mono text-[0.55rem] text-foreground/55 uppercase tracking-widest'>
             Address

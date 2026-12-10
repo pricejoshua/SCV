@@ -27,6 +27,7 @@ import {
   mockBelongsToWedding as mockGuestBelongsToWedding,
   mockCreate as mockGuestCreate,
   mockDeleteMany as mockGuestDeleteMany,
+  mockFindByHouseholdIdWithInvitations as mockGuestFindByHouseholdIdWithInvitations,
   mockFindByIdWithInvitations as mockGuestFindByIdWithInvitations,
   mockUpdateTags as mockGuestUpdateTags,
   mockUpsert as mockGuestUpsert,
@@ -252,6 +253,48 @@ describe('HouseholdManagementService', () => {
       eventId: 'event-123',
       description: 'Toaster',
       thankyou: true,
+    })
+  })
+
+  it('updates only household fields when guestParty is omitted', async () => {
+    mockGuestFindByHouseholdIdWithInvitations.mockResolvedValue([mockGuestWithInvitations])
+
+    const result = await service.updateHouseholdWithGuests(actorContext, 'wedding-123', {
+      householdId: 'household-123',
+      address1: '1 New St',
+      city: null,
+      gifts: [],
+    })
+
+    expect(mockUpdate).toHaveBeenCalledWith(
+      'household-123',
+      expect.objectContaining({ address1: '1 New St', city: null })
+    )
+    expect(mockClearPrimaryContactsByHousehold).not.toHaveBeenCalled()
+    expect(mockGuestUpsert).not.toHaveBeenCalled()
+    expect(mockGuestDeleteMany).not.toHaveBeenCalled()
+    expect(result.guests).toEqual([mockGuestWithInvitations])
+  })
+
+  it('maps a unique-email violation to a readable CONFLICT error', async () => {
+    mockGuestUpsert.mockRejectedValueOnce(
+      Object.assign(new Error('Unique constraint failed'), {
+        code: 'P2002',
+        meta: { target: ['weddingId', 'email'] },
+      })
+    )
+
+    await expect(
+      service.updateHouseholdWithGuests(actorContext, 'wedding-123', {
+        householdId: 'household-123',
+        guestParty: [
+          { guestId: 1, firstName: 'John', lastName: 'Doe', email: 'a@b.com', invites: {} },
+        ],
+        gifts: [],
+      })
+    ).rejects.toMatchObject({
+      code: 'CONFLICT',
+      message: 'Another guest in this wedding already uses that email address.',
     })
   })
 

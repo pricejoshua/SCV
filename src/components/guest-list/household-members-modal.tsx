@@ -12,6 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '~/components/ui/dialog'
+import { PhoneInput } from '~/components/ui/phone-input'
 import {
   Select,
   SelectContent,
@@ -39,7 +40,8 @@ type HouseholdMembersModalProps = {
   open: boolean
   members: HouseholdMemberDraft[]
   onOpenChange: (open: boolean) => void
-  onSave: (nextMembers: HouseholdMemberDraft[]) => Promise<boolean>
+  /** Resolves to null on success, or an error message to show in the dialog */
+  onSave: (nextMembers: HouseholdMemberDraft[]) => Promise<string | null>
 }
 
 const memberEmailSchema = optionalEmailSchema()
@@ -185,7 +187,8 @@ export function HouseholdMembersModal(props: Readonly<HouseholdMembersModalProps
         <DialogHeader>
           <DialogTitle>Manage Household Members</DialogTitle>
           <DialogDescription>
-            Add, update, or remove people in this household, including their emails, before saving.
+            Add, update, or remove people in this household, including their emails and phone
+            numbers, before saving.
           </DialogDescription>
         </DialogHeader>
 
@@ -228,19 +231,20 @@ export function HouseholdMembersModal(props: Readonly<HouseholdMembersModalProps
 
                 setSaveError(null)
                 setIsSaving(true)
-                const didSave = await onSave(
+                const error = await onSave(
                   draftMembers.map((member) => ({
                     ...member,
                     email: normalizeMemberEmail(member.email),
+                    phone: member.phone || null,
                   }))
                 )
                 setIsSaving(false)
-                if (didSave) {
+                if (error === null) {
                   onOpenChange(false)
                   return
                 }
 
-                setSaveError('Unable to save members. Please try again.')
+                setSaveError(error)
               }}
               disabled={isSaving || validationMessage !== null}
             >
@@ -364,6 +368,19 @@ const MemberRow = memo(function MemberRow(props: Readonly<MemberRowProps>) {
             className={`h-9 w-full rounded-md border bg-background px-2.5 text-sm ${
               emailInvalid ? 'border-destructive' : 'border-border/70'
             }`}
+          />
+        </label>
+
+        {/* biome-ignore lint/a11y/noLabelWithoutControl: PhoneInput renders a nested input element */}
+        <label className='space-y-1'>
+          <span className='font-mono text-[0.55rem] text-foreground/55 uppercase tracking-wider'>
+            Phone (member {index + 1})
+          </span>
+          <PhoneInput
+            aria-label={`Phone (member ${index + 1})`}
+            value={member.phone || undefined}
+            onChange={(nextValue) => onUpdate(index, { phone: nextValue ?? null })}
+            className='w-full'
           />
         </label>
 

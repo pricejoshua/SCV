@@ -132,16 +132,6 @@ const normalizeUpdateInput = (input: UpdateHouseholdInviteInput): UpdateHousehol
     }
   })
 
-  const emails = guests
-    .map((guest) => guest.email)
-    .filter((email): email is string => Boolean(email))
-  if (new Set(emails).size !== emails.length) {
-    throw new TRPCError({
-      code: 'BAD_REQUEST',
-      message: 'Each email address can only be used once for this wedding',
-    })
-  }
-
   return {
     address1: normalizeOptionalText(input.address1),
     address2: normalizeOptionalText(input.address2),
@@ -378,28 +368,6 @@ export class HouseholdInviteService {
 
     try {
       await this.db.$transaction(async (tx) => {
-        const submittedEmails = normalizedInput.guests
-          .map((guest) => guest.email)
-          .filter((email): email is string => Boolean(email))
-
-        if (submittedEmails.length > 0) {
-          const existingGuest = await tx.guest.findFirst({
-            where: {
-              weddingId: inviteData.weddingId,
-              email: { in: submittedEmails },
-              id: { notIn: normalizedInput.guests.map((guest) => guest.guestId) },
-            },
-            select: { id: true },
-          })
-
-          if (existingGuest) {
-            throw new TRPCError({
-              code: 'CONFLICT',
-              message: 'Each email address can only be used once for this wedding',
-            })
-          }
-        }
-
         const householdUpdate = await tx.household.updateMany({
           where: { id: inviteData.household.id, weddingId: inviteData.weddingId },
           data: {
@@ -449,7 +417,7 @@ export class HouseholdInviteService {
       if (isUniqueConstraintError(error)) {
         throw new TRPCError({
           code: 'CONFLICT',
-          message: 'Each email address can only be used once for this wedding',
+          message: 'Another guest already uses that email address',
         })
       }
       throw error

@@ -79,8 +79,6 @@ export default function GuestsView({
   const [showDeleteHouseholdDialog, setShowDeleteHouseholdDialog] = useState(false)
   const [editingSections, setEditingSections] = useState<Set<'contactAddress' | 'notes'>>(new Set())
   const [drawerDraft, setDrawerDraft] = useState<DrawerDraft>({
-    email: '',
-    phone: '',
     address1: '',
     address2: '',
     city: '',
@@ -91,8 +89,6 @@ export default function GuestsView({
     likelihoodOfAttending: null,
   })
   const [drawerBaseline, setDrawerBaseline] = useState<DrawerDraft>({
-    email: '',
-    phone: '',
     address1: '',
     address2: '',
     city: '',
@@ -195,10 +191,7 @@ export default function GuestsView({
   }, [isDrawerOpen, selectedCanonicalHousehold, selectedHousehold, selectedHouseholdId])
 
   const createDrawerDraft = useCallback((household: HouseholdWithGuests): DrawerDraft => {
-    const primary = household.guests.find((guest) => guest.isPrimaryContact)
     return {
-      email: primary?.email ?? '',
-      phone: normalizePhoneToE164(primary?.phone) ?? '',
       address1: household.address1 ?? '',
       address2: household.address2 ?? '',
       city: household.city ?? '',
@@ -222,8 +215,6 @@ export default function GuestsView({
 
   const isDrawerDirty = useMemo(() => {
     const keys: Array<keyof DrawerDraft> = [
-      'email',
-      'phone',
       'address1',
       'address2',
       'city',
@@ -244,8 +235,6 @@ export default function GuestsView({
 
     const activeHouseholdId = selectedCanonicalHousehold.id
     const draftSnapshot: DrawerDraft = {
-      email: drawerDraft.email,
-      phone: drawerDraft.phone,
       address1: drawerDraft.address1,
       address2: drawerDraft.address2,
       city: drawerDraft.city,
@@ -256,28 +245,7 @@ export default function GuestsView({
       likelihoodOfAttending: drawerDraft.likelihoodOfAttending,
     }
 
-    const guestParty = selectedCanonicalHousehold.guests.map((guest) => {
-      const invites: FormInvites = {}
-      guest.invitations.forEach((invitation) => {
-        invites[invitation.eventId] = invitation.rsvp ?? 'Not Invited'
-      })
-
-      return {
-        guestId: guest.id,
-        firstName: guest.firstName,
-        lastName: guest.lastName,
-        email: guest.isPrimaryContact ? draftSnapshot.email || null : guest.email,
-        phone: guest.isPrimaryContact
-          ? (normalizePhoneToE164(draftSnapshot.phone) ?? null)
-          : (normalizePhoneToE164(guest.phone) ?? null),
-        isPrimaryContact: guest.isPrimaryContact,
-        ageGroup: guest.ageGroup ?? 'ADULT',
-        isTagAlong: guest.isTagAlong ?? false,
-        tagIds: guest.guestTags?.map((guestTag) => guestTag.tagId) ?? [],
-        invites,
-      }
-    })
-
+    // Household-level fields only: guests (emails, phones) are edited in Manage members
     updateHouseholdMutation.mutate(
       {
         householdId: activeHouseholdId,
@@ -289,7 +257,6 @@ export default function GuestsView({
         country: draftSnapshot.country || null,
         notes: draftSnapshot.notes || null,
         likelihoodOfAttending: draftSnapshot.likelihoodOfAttending,
-        guestParty,
         gifts: selectedCanonicalHousehold.gifts.map((gift) => ({
           eventId: gift.eventId,
           thankyou: gift.thankyou,
@@ -312,15 +279,6 @@ export default function GuestsView({
                 country: draftSnapshot.country || null,
                 notes: draftSnapshot.notes || null,
                 likelihoodOfAttending: draftSnapshot.likelihoodOfAttending,
-                guests: household.guests.map((guest) => {
-                  if (!guest.isPrimaryContact) return guest
-
-                  return {
-                    ...guest,
-                    email: draftSnapshot.email || null,
-                    phone: normalizePhoneToE164(draftSnapshot.phone) ?? null,
-                  }
-                }),
               }
             })
           )
@@ -331,8 +289,8 @@ export default function GuestsView({
           toast.success('Guest details saved')
           void utils.dashboard.getForActiveWorkspace.invalidate()
         },
-        onError: () => {
-          toast.error('Failed to save guest details')
+        onError: (error) => {
+          toast.error(`Failed to save guest details: ${error.message}`)
         },
       }
     )
@@ -340,7 +298,7 @@ export default function GuestsView({
 
   const saveMembersChanges = useCallback(
     async (nextMembers: HouseholdMemberDraft[]) => {
-      if (!selectedCanonicalHousehold || !selectedHousehold) return false
+      if (!selectedCanonicalHousehold || !selectedHousehold) return 'Party not found.'
 
       const activeHouseholdId = selectedCanonicalHousehold.id
       const canonicalGuestsById = new Map(
@@ -407,17 +365,12 @@ export default function GuestsView({
         .filter((guest) => !nextMemberIds.has(guest.id))
         .map((guest) => guest.id)
 
-      return await new Promise<boolean>((resolve) => {
+      // Resolves to null on success, or the error message to show in the dialog
+      return await new Promise<string | null>((resolve) => {
+        // Address/notes are omitted so this save leaves household-level fields alone
         updateHouseholdMutation.mutate(
           {
             householdId: activeHouseholdId,
-            address1: selectedCanonicalHousehold.address1,
-            address2: selectedCanonicalHousehold.address2,
-            city: selectedCanonicalHousehold.city,
-            state: selectedCanonicalHousehold.state,
-            zipCode: selectedCanonicalHousehold.zipCode,
-            country: selectedCanonicalHousehold.country,
-            notes: selectedCanonicalHousehold.notes,
             guestParty: [...guestParty, ...hiddenCanonicalGuestParty],
             deletedGuests: deletedGuests.length > 0 ? deletedGuests : undefined,
             gifts: selectedCanonicalHousehold.gifts.map((gift) => ({
@@ -471,42 +424,19 @@ export default function GuestsView({
                   }
                 })
               )
-              const nextPrimary = nextMembers.find((member) => member.isPrimaryContact)
-              const nextPrimaryEmail = nextPrimary?.email ?? ''
-              const nextPrimaryPhone = normalizePhoneToE164(nextPrimary?.phone) ?? ''
-              setDrawerDraft({
-                ...drawerDraft,
-                email:
-                  drawerDraft.email === drawerBaseline.email ? nextPrimaryEmail : drawerDraft.email,
-                phone:
-                  drawerDraft.phone === drawerBaseline.phone ? nextPrimaryPhone : drawerDraft.phone,
-              })
-              setDrawerBaseline({
-                ...drawerBaseline,
-                email: nextPrimaryEmail,
-                phone: nextPrimaryPhone,
-              })
               toast.success('Household members saved')
               void utils.dashboard.getForActiveWorkspace.invalidate()
-              resolve(true)
+              resolve(null)
             },
-            onError: () => {
+            onError: (error) => {
               toast.error('Failed to save household members')
-              resolve(false)
+              resolve(error.message || 'Unable to save members. Please try again.')
             },
           }
         )
       })
     },
-    [
-      drawerBaseline,
-      drawerDraft,
-      events,
-      selectedCanonicalHousehold,
-      selectedHousehold,
-      updateHouseholdMutation,
-      utils,
-    ]
+    [events, selectedCanonicalHousehold, selectedHousehold, updateHouseholdMutation, utils]
   )
 
   const selectedEvent = useMemo(

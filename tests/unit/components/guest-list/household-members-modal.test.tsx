@@ -123,7 +123,7 @@ const renderModal = (
   } = {}
 ) => {
   const onOpenChange = overrides.onOpenChange ?? jest.fn()
-  const onSave = overrides.onSave ?? jest.fn().mockResolvedValue(true)
+  const onSave = overrides.onSave ?? jest.fn().mockResolvedValue(null)
 
   const view = render(
     <HouseholdMembersModal
@@ -250,7 +250,7 @@ describe('HouseholdMembersModal', () => {
   })
 
   it('save button calls onSave with draft data', async () => {
-    const onSave = jest.fn().mockResolvedValue(true)
+    const onSave = jest.fn().mockResolvedValue(null)
     renderModal({ onSave })
 
     fireEvent.click(screen.getByRole('button', { name: 'Save members' }))
@@ -261,7 +261,7 @@ describe('HouseholdMembersModal', () => {
   })
 
   it('edits a member email and saves it trimmed', async () => {
-    const onSave = jest.fn().mockResolvedValue(true)
+    const onSave = jest.fn().mockResolvedValue(null)
     renderModal({ onSave })
 
     fireEvent.change(screen.getByLabelText('Email (member 2)'), {
@@ -277,8 +277,26 @@ describe('HouseholdMembersModal', () => {
     })
   })
 
+  it('shows the server error and stays open when save fails', async () => {
+    const onSave = jest.fn().mockResolvedValue('Another guest already uses that email address.')
+    const { onOpenChange } = renderModal({ onSave })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save members' }))
+
+    expect(
+      await screen.findByText('Another guest already uses that email address.')
+    ).toBeInTheDocument()
+    expect(onOpenChange).not.toHaveBeenCalledWith(false)
+  })
+
+  it('renders a phone field per member', () => {
+    renderModal()
+
+    expect(screen.getByRole('textbox', { name: 'Phone (member 1)' })).toBeInTheDocument()
+  })
+
   it('clearing an email saves null', async () => {
-    const onSave = jest.fn().mockResolvedValue(true)
+    const onSave = jest.fn().mockResolvedValue(null)
     renderModal({
       onSave,
       members: [makeMember({ email: 'john@example.com' })],
@@ -306,7 +324,7 @@ describe('HouseholdMembersModal', () => {
   })
 
   it('preserves edits to multiple members across re-renders and saves them all', async () => {
-    const onSave = jest.fn().mockResolvedValue(true)
+    const onSave = jest.fn().mockResolvedValue(null)
     // A fresh array reference each render, mirroring the parent recomputing
     // `partyMembers` on every render.
     const members = [

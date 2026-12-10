@@ -387,7 +387,7 @@ model Guest {
   // @@fulltext([firstName])
   // @@fulltext([lastName])
 
-  @@unique([weddingId, email]) // Prevent duplicate email registrations per wedding (NULLs excluded)
+  @@index([weddingId, email]) // Not unique: guests may share an email (e.g. a couple)
   @@index([weddingId])
   @@index([householdId])
 }

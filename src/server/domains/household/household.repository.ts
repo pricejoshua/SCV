@@ -236,15 +236,16 @@ export class HouseholdRepository {
   ): Promise<Household> {
     return this.db.household.update({
       where: { id },
+      // undefined leaves a field alone; null clears it
       data: {
-        address1: data.address1 ?? undefined,
-        address2: data.address2 ?? undefined,
-        city: data.city ?? undefined,
-        state: data.state ?? undefined,
-        country: data.country ?? undefined,
-        zipCode: data.zipCode ?? undefined,
-        likelihoodOfAttending: data.likelihoodOfAttending ?? undefined,
-        notes: data.notes ?? undefined,
+        address1: data.address1,
+        address2: data.address2,
+        city: data.city,
+        state: data.state,
+        country: data.country,
+        zipCode: data.zipCode,
+        likelihoodOfAttending: data.likelihoodOfAttending,
+        notes: data.notes,
       },
     })
   }

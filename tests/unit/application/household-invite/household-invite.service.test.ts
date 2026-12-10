@@ -423,14 +423,8 @@ describe('HouseholdInviteService', () => {
         country: 'Mexico',
       },
     })
-    expect(db.__tx.guest.findFirst).toHaveBeenCalledWith({
-      where: {
-        weddingId: 'wedding-123',
-        email: { in: ['ada@example.com'] },
-        id: { notIn: [1] },
-      },
-      select: { id: true },
-    })
+    // Emails may be shared across guests, so there is no cross-guest email lookup
+    expect(db.__tx.guest.findFirst).not.toHaveBeenCalled()
     expect(db.__tx.guest.updateMany).toHaveBeenCalledWith({
       where: { id: 1, householdId: 'household-123', weddingId: 'wedding-123' },
       data: {
@@ -528,7 +522,7 @@ describe('HouseholdInviteService', () => {
     expect(db.$transaction).not.toHaveBeenCalled()
   })
 
-  it('rejects duplicate submitted emails before writing', async () => {
+  it('allows guests in a household to share an email', async () => {
     const db = createDb()
     db.website.findFirst.mockResolvedValue({ weddingId: 'wedding-123' })
     db.household.findFirst.mockResolvedValue({
@@ -572,8 +566,8 @@ describe('HouseholdInviteService', () => {
           },
         ],
       })
-    ).rejects.toHaveProperty('code', 'BAD_REQUEST')
-    expect(db.$transaction).not.toHaveBeenCalled()
+    ).resolves.toEqual({ success: true })
+    expect(db.__tx.guest.updateMany).toHaveBeenCalledTimes(2)
   })
 
   describe('getRecognizedRsvpHousehold', () => {
