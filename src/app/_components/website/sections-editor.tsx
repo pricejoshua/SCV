@@ -210,7 +210,7 @@ function ProseFields({
       <div className='space-y-1.5'>
         <span className={labelClass}>Body</span>
         <Textarea
-          maxLength={4000}
+          maxLength={10000}
           rows={5}
           value={content.body}
           onChange={(event) => onChange({ ...content, body: event.target.value })}
@@ -271,7 +271,7 @@ function StorySidesFields({
             />
             <Textarea
               value={side.body}
-              maxLength={4000}
+              maxLength={10000}
               rows={6}
               placeholder='Their version. Separate paragraphs with a blank line.'
               onChange={(event) => updateSide(index, { body: event.target.value })}

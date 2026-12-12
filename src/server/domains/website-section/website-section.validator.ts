@@ -59,13 +59,13 @@ const optionalLinkUrlSchema = z
 
 export const ourStorySectionContentSchema = z.object({
   heading: z.string().max(120, 'Heading must be 120 characters or fewer'),
-  body: z.string().max(4000, 'Story must be 4000 characters or fewer'),
+  body: z.string().max(10000, 'Story must be 10000 characters or fewer'),
   sides: z
     .array(
       z.object({
         name: z.string().max(80, 'Name must be 80 characters or fewer'),
         heading: z.string().max(120, 'Sub-heading must be 120 characters or fewer').optional(),
-        body: z.string().max(4000, 'Each side must be 4000 characters or fewer'),
+        body: z.string().max(10000, 'Each side must be 10000 characters or fewer'),
         imageUrl: optionalImageUrlSchema,
       })
     )
