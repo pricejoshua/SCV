@@ -50,6 +50,8 @@ export const submitRsvpSchema = z
     rsvpResponses: z.array(rsvpResponseSchema),
     answersToQuestions: z.array(answerToQuestionSchema),
     plusOneNames: z.array(plusOneNameSchema).max(20).optional().default([]),
+    // guestId here is the "Plus One"-tagged host bringing this new guest
+    newPlusOnes: z.array(plusOneNameSchema).max(20).optional().default([]),
   })
   .superRefine((data, ctx) => {
     const rsvpKeys = new Set<string>()
@@ -77,6 +79,19 @@ export const submitRsvpSchema = z
         return
       }
       plusOneIds.add(entry.guestId)
+    })
+
+    const hostIds = new Set<number>()
+    data.newPlusOnes.forEach((entry, index) => {
+      if (hostIds.has(entry.guestId)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Only one plus-one per guest',
+          path: ['newPlusOnes', index],
+        })
+        return
+      }
+      hostIds.add(entry.guestId)
     })
 
     const answerKeys = new Set<string>()

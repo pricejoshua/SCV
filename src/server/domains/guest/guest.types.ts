@@ -32,6 +32,7 @@ export type Guest = {
   ageGroup: GuestAgeGroup | null
   isTagAlong: boolean
   guestTags?: Array<{ tagId: string }>
+  guestTagAssignments?: Array<{ guestTagId: string; guestTag?: { name: string } | null }>
   createdAt: Date
   updatedAt: Date
 }

@@ -83,6 +83,7 @@ type Guest = {
   updatedAt: Date
   invitations?: Invitation[]
   guestTags?: Array<{ tagId: string }>
+  guestTagAssignments?: Array<{ guestTagId: string; guestTag?: { name: string } | null }>
 }
 
 type User = {

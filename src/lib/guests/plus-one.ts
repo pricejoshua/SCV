@@ -1,21 +1,48 @@
 /**
- * An unnamed plus-one is a tag-along guest the couple granted to a household
- * before knowing who it is. It is stored under a placeholder name ("Guest" /
- * "of Jane Smith") so it reads sensibly everywhere names are shown, and the
- * household replaces it with the real name when they RSVP. No schema flag: the
- * placeholder shape is the marker.
+ * Plus-ones. The couple tags a guest "Plus One" to let them bring someone; at
+ * RSVP that guest can name their +1, which adds a tag-along to the household.
+ * The tag is matched by name, so renaming it turns the feature off.
+ *
+ * A tag-along may also carry a placeholder name ("Guest" / "of Jane Smith") when
+ * the couple adds an unnamed slot by hand; the household fills it in at RSVP.
  */
 type NamedGuest = { firstName: string; lastName: string }
 
-export const PLUS_ONE_FIRST_NAME = 'Guest'
-const PLUS_ONE_LAST_NAME_PREFIX = 'of '
+type TaggedGuest = {
+  id: number
+  isTagAlong: boolean
+  guestTagAssignments?: Array<{ guestTag?: { name: string } | null }>
+}
 
-export const plusOnePlaceholderName = (host: NamedGuest): NamedGuest => ({
-  firstName: PLUS_ONE_FIRST_NAME,
-  lastName: `${PLUS_ONE_LAST_NAME_PREFIX}${`${host.firstName} ${host.lastName}`.trim()}`,
-})
+const PLACEHOLDER_FIRST_NAME = 'Guest'
+const PLACEHOLDER_LAST_NAME_PREFIX = 'of '
 
 export const isUnnamedPlusOne = (guest: NamedGuest & { isTagAlong?: boolean | null }): boolean =>
   guest.isTagAlong === true &&
-  guest.firstName.trim() === PLUS_ONE_FIRST_NAME &&
-  guest.lastName.trim().startsWith(PLUS_ONE_LAST_NAME_PREFIX)
+  guest.firstName.trim() === PLACEHOLDER_FIRST_NAME &&
+  guest.lastName.trim().startsWith(PLACEHOLDER_LAST_NAME_PREFIX)
+
+export const isPlusOneTagName = (name: string): boolean => {
+  const trimmed = name.trim()
+  return trimmed === '+1' || trimmed.toLowerCase().replace(/[^a-z]/g, '') === 'plusone'
+}
+
+export const hasPlusOneTag = (guest: TaggedGuest): boolean =>
+  !guest.isTagAlong &&
+  (guest.guestTagAssignments ?? []).some(
+    (assignment) => !!assignment.guestTag && isPlusOneTagName(assignment.guestTag.name)
+  )
+
+/**
+ * Guests in a household who may still add a +1. Each tagged guest gets one
+ * slot; tag-alongs already in the household use up slots in guest-id order, so
+ * a household that already brought its +1 isn't offered another.
+ */
+export const plusOneEligibleHostIds = (guests: TaggedGuest[]): number[] => {
+  const usedSlots = guests.filter((guest) => guest.isTagAlong).length
+  return guests
+    .filter(hasPlusOneTag)
+    .map((guest) => guest.id)
+    .sort((a, b) => a - b)
+    .slice(usedSlots)
+}

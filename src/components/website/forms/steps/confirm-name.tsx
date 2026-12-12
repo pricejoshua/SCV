@@ -33,6 +33,7 @@ export default function ConfirmNameForm({ goNext, goBack }: StepFormProps) {
       rsvpResponses: [],
       answersToQuestions: [],
       plusOneNames: {},
+      newPlusOnes: {},
     })
     goBack?.()
   }
@@ -52,6 +53,7 @@ export default function ConfirmNameForm({ goNext, goBack }: StepFormProps) {
             rsvpResponses: [],
             answersToQuestions: [],
             plusOneNames: {},
+            newPlusOnes: {},
           }
         : {
             selectedHousehold: Object.assign({ primaryContact }, selectedHousehold),

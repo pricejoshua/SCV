@@ -12,7 +12,15 @@ import {
   useUpdateRsvpForm,
 } from '~/components/contexts/rsvp-form-context'
 import { upsertRsvpResponses } from '~/components/website/forms/rsvp-state'
-import { isUnnamedPlusOne } from '~/lib/guests/plus-one'
+import { isUnnamedPlusOne, plusOneEligibleHostIds } from '~/lib/guests/plus-one'
+
+const isComplete = (name: PlusOneName | undefined) =>
+  !!name && name.firstName.trim().length > 0 && name.lastName.trim().length > 0
+
+const trimName = (name: PlusOneName): PlusOneName => ({
+  firstName: name.firstName.trim(),
+  lastName: name.lastName.trim(),
+})
 
 interface EventRsvpFormProps extends StepFormProps {
   event: Event
@@ -61,10 +69,25 @@ export default function EventRsvpForm({
   const attendingPlusOneIds = invitedGuests
     .filter((guest) => guest.isTagAlong && rsvpResponsesByGuestId[guest.id]?.rsvp === 'Attending')
     .map((guest) => guest.id)
-  const hasNamedAllPlusOnes = attendingPlusOneIds.every((guestId) => {
-    const name = plusOneNames[guestId]
-    return !!name && name.firstName.trim().length > 0 && name.lastName.trim().length > 0
-  })
+  // "Plus One"-tagged guests may bring someone new; shared across event steps.
+  const eligibleHostIds = useMemo(
+    () => new Set(plusOneEligibleHostIds(rsvpFormData.selectedHousehold?.guests ?? [])),
+    [rsvpFormData.selectedHousehold]
+  )
+  const [newPlusOnes, setNewPlusOnes] = useState<Record<number, PlusOneName>>(
+    () => rsvpFormData.newPlusOnes ?? {}
+  )
+  const attendingHostIds = invitedGuests
+    .filter(
+      (guest) =>
+        eligibleHostIds.has(guest.id) && rsvpResponsesByGuestId[guest.id]?.rsvp === 'Attending'
+    )
+    .map((guest) => guest.id)
+  const hasNamedAllPlusOnes =
+    attendingPlusOneIds.every((guestId) => isComplete(plusOneNames[guestId])) &&
+    attendingHostIds.every(
+      (hostId) => newPlusOnes[hostId] === undefined || isComplete(newPlusOnes[hostId])
+    )
   const hasAnsweredAllGuests = eventResponses.length === invitedGuests.length && hasNamedAllPlusOnes
 
   return (
@@ -106,38 +129,36 @@ export default function EventRsvpForm({
                 />
               </div>
               {showNameFields && (
+                <NameFields
+                  prompt={t('plusOneNamePrompt')}
+                  name={plusOneName}
+                  onChange={(name) => setPlusOneNames((prev) => ({ ...prev, [guest.id]: name }))}
+                />
+              )}
+              {attendingHostIds.includes(guest.id) && (
                 <div className='mt-2 flex flex-col gap-2'>
-                  <span className='text-sm text-stone-500'>{t('plusOneNamePrompt')}</span>
-                  <div className='flex gap-2'>
+                  <label className='flex items-center gap-2 text-sm'>
                     <input
-                      type='text'
-                      autoComplete='off'
-                      aria-label={t('plusOneFirstName')}
-                      placeholder={t('plusOneFirstName')}
-                      value={plusOneName.firstName}
+                      type='checkbox'
+                      className='h-4 w-4'
+                      checked={newPlusOnes[guest.id] !== undefined}
                       onChange={(e) =>
-                        setPlusOneNames((prev) => ({
-                          ...prev,
-                          [guest.id]: { ...plusOneName, firstName: e.target.value },
-                        }))
+                        setNewPlusOnes((prev) => {
+                          const { [guest.id]: _removed, ...rest } = prev
+                          return e.target.checked
+                            ? { ...rest, [guest.id]: { firstName: '', lastName: '' } }
+                            : rest
+                        })
                       }
-                      className='w-1/2 border border-stone-400 bg-white p-2 text-black placeholder:text-gray-500'
                     />
-                    <input
-                      type='text'
-                      autoComplete='off'
-                      aria-label={t('plusOneLastName')}
-                      placeholder={t('plusOneLastName')}
-                      value={plusOneName.lastName}
-                      onChange={(e) =>
-                        setPlusOneNames((prev) => ({
-                          ...prev,
-                          [guest.id]: { ...plusOneName, lastName: e.target.value },
-                        }))
-                      }
-                      className='w-1/2 border border-stone-400 bg-white p-2 text-black placeholder:text-gray-500'
+                    {t('bringingGuest')}
+                  </label>
+                  {newPlusOnes[guest.id] !== undefined && (
+                    <NameFields
+                      name={newPlusOnes[guest.id] as PlusOneName}
+                      onChange={(name) => setNewPlusOnes((prev) => ({ ...prev, [guest.id]: name }))}
                     />
-                  </div>
+                  )}
                 </div>
               )}
             </li>
@@ -156,6 +177,13 @@ export default function EventRsvpForm({
             })
           ) as Record<number, PlusOneName>
           const nextPlusOneNames = { ...rsvpFormData.plusOneNames, ...namedPlusOnes }
+          // Hosts answered on this step take this step's choice; others keep theirs.
+          const nextNewPlusOnes = { ...(rsvpFormData.newPlusOnes ?? {}) }
+          for (const hostId of attendingHostIds) {
+            const name = newPlusOnes[hostId]
+            if (name) nextNewPlusOnes[hostId] = trimName(name)
+            else delete nextNewPlusOnes[hostId]
+          }
           // Show the typed name (not the placeholder) on the confirmation screen.
           const responses = eventResponses.map((response) => {
             const name = nextPlusOneNames[response.guestId]
@@ -166,6 +194,7 @@ export default function EventRsvpForm({
           updateRsvpForm({
             rsvpResponses: upsertRsvpResponses(rsvpFormData.rsvpResponses, responses),
             plusOneNames: nextPlusOneNames,
+            newPlusOnes: nextNewPlusOnes,
           })
           goNext?.()
         }}
@@ -222,6 +251,45 @@ function RsvpSelection({ eventId, guestId, guestName, response, onSelect }: Rsvp
         {selectedRsvp === 'Declined' && <IoIosCheckmarkCircleOutline size={20} />}
         {selectedRsvp === 'Declined' ? t('declined') : t('decline')}
       </button>
+    </div>
+  )
+}
+
+function NameFields({
+  prompt,
+  name,
+  onChange,
+}: {
+  prompt?: string
+  name: PlusOneName
+  onChange: (name: PlusOneName) => void
+}) {
+  const t = useTranslations('rsvp')
+  const inputClass =
+    'w-1/2 border border-stone-400 bg-white p-2 text-black placeholder:text-gray-500'
+  return (
+    <div className='mt-2 flex flex-col gap-2'>
+      {prompt && <span className='text-sm text-stone-500'>{prompt}</span>}
+      <div className='flex gap-2'>
+        <input
+          type='text'
+          autoComplete='off'
+          aria-label={t('plusOneFirstName')}
+          placeholder={t('plusOneFirstName')}
+          value={name.firstName}
+          onChange={(e) => onChange({ ...name, firstName: e.target.value })}
+          className={inputClass}
+        />
+        <input
+          type='text'
+          autoComplete='off'
+          aria-label={t('plusOneLastName')}
+          placeholder={t('plusOneLastName')}
+          value={name.lastName}
+          onChange={(e) => onChange({ ...name, lastName: e.target.value })}
+          className={inputClass}
+        />
+      </div>
     </div>
   )
 }

@@ -437,4 +437,100 @@ describe('RsvpSubmissionService', () => {
       expect(txGuestUpdate).not.toHaveBeenCalled()
     })
   })
+
+  describe('new plus-ones from a tagged host', () => {
+    const txGuestCreate = jest.fn().mockResolvedValue({})
+    const txGuestFindMany = jest.fn()
+    const guestFindMany = jest.fn()
+    const plusOneTag = [{ guestTag: { name: 'Plus One' } }]
+
+    beforeEach(() => {
+      txGuestCreate.mockClear()
+      mockDb.$transaction.mockImplementation(async (fn: (tx: unknown) => unknown) =>
+        fn({
+          __tx: true,
+          guest: {
+            findUniqueOrThrow: jest.fn().mockResolvedValue({ householdId: 'h-1' }),
+            findMany: txGuestFindMany,
+            create: txGuestCreate,
+          },
+        })
+      )
+      Object.assign(mockDb, { guest: { findMany: guestFindMany } })
+    })
+
+    const submission = {
+      subUrl: 'ash-and-jamie',
+      rsvpResponses: [{ eventId: 'event-123', guestId: 1, rsvp: 'Attending' }],
+      answersToQuestions: [],
+      newPlusOnes: [{ guestId: 1, firstName: 'Sam', lastName: 'Lee' }],
+    }
+
+    it('adds the +1 as a tag-along invited like the host', async () => {
+      guestFindMany.mockResolvedValue([
+        { id: 1, householdId: 'h-1', isTagAlong: false, guestTagAssignments: plusOneTag },
+      ])
+      txGuestFindMany.mockResolvedValue([
+        {
+          id: 1,
+          weddingId: 'wedding-123',
+          isTagAlong: false,
+          guestTagAssignments: plusOneTag,
+          invitations: [
+            { eventId: 'event-123', rsvp: 'Attending' },
+            { eventId: 'event-456', rsvp: 'Not Invited' },
+          ],
+        },
+      ])
+
+      await expect(service.submitPublicRsvp(submission)).resolves.toEqual({ success: true })
+      expect(txGuestCreate).toHaveBeenCalledTimes(1)
+      const created = txGuestCreate.mock.calls[0][0].data
+      expect(created).toMatchObject({
+        householdId: 'h-1',
+        firstName: 'Sam',
+        lastName: 'Lee',
+        isTagAlong: true,
+      })
+      expect(created.invitations.create).toEqual([
+        expect.objectContaining({ eventId: 'event-123', rsvp: 'Attending' }),
+      ])
+    })
+
+    it('skips a host whose +1 already exists', async () => {
+      guestFindMany.mockResolvedValue([
+        { id: 1, householdId: 'h-1', isTagAlong: false, guestTagAssignments: plusOneTag },
+      ])
+      txGuestFindMany.mockResolvedValue([
+        {
+          id: 1,
+          weddingId: 'wedding-123',
+          isTagAlong: false,
+          guestTagAssignments: plusOneTag,
+          invitations: [{ eventId: 'event-123', rsvp: 'Attending' }],
+        },
+        {
+          id: 2,
+          weddingId: 'wedding-123',
+          isTagAlong: true,
+          guestTagAssignments: [],
+          invitations: [],
+        },
+      ])
+
+      await expect(service.submitPublicRsvp(submission)).resolves.toEqual({ success: true })
+      expect(txGuestCreate).not.toHaveBeenCalled()
+    })
+
+    it('rejects a +1 for a guest without the Plus One tag', async () => {
+      guestFindMany.mockResolvedValue([
+        { id: 1, householdId: 'h-1', isTagAlong: false, guestTagAssignments: [] },
+      ])
+
+      await expect(service.submitPublicRsvp(submission)).rejects.toMatchObject({
+        code: 'FORBIDDEN',
+      })
+      expect(txGuestCreate).not.toHaveBeenCalled()
+    })
+  })
 })

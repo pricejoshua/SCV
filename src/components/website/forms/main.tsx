@@ -219,12 +219,21 @@ export default function MainRsvpForm({
               )
             )
 
+          const newPlusOnes = Object.entries(rsvpFormData.newPlusOnes ?? {})
+            .map(([hostId, name]) => ({ guestId: Number(hostId), ...name }))
+            .filter(({ guestId }) =>
+              rsvpFormData.rsvpResponses.some(
+                (response) => response.guestId === guestId && response.rsvp === 'Attending'
+              )
+            )
+
           submitRsvpForm.mutate({
             subUrl,
             ...(token ? { token } : {}),
             rsvpResponses: rsvpFormData.rsvpResponses,
             answersToQuestions: rsvpFormData.answersToQuestions,
             ...(plusOneNames.length > 0 ? { plusOneNames } : {}),
+            ...(newPlusOnes.length > 0 ? { newPlusOnes } : {}),
           })
         }}
       >

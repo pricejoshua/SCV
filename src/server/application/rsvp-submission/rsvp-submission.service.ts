@@ -9,8 +9,9 @@
  */
 
 // biome-ignore lint/style/noRestrictedImports: Application services use PrismaClient for cross-domain transactions
-import type { PrismaClient } from '@prisma/client'
+import type { Prisma, PrismaClient } from '@prisma/client'
 import { TRPCError } from '@trpc/server'
+import { hasPlusOneTag, plusOneEligibleHostIds } from '~/lib/guests/plus-one'
 import type {
   SubmitPublicRsvpSchemaInput,
   SubmitRsvpSchemaInput,
@@ -55,6 +56,7 @@ export class RsvpSubmissionService {
       rsvpResponses: data.rsvpResponses,
       answersToQuestions: data.answersToQuestions,
       plusOneNames: data.plusOneNames,
+      newPlusOnes: data.newPlusOnes,
     })
   }
 
@@ -112,6 +114,9 @@ export class RsvpSubmissionService {
           })
         })
       )
+
+      // After the invitation updates, so each +1 copies the host's new answers.
+      await this.createPlusOnes(tx, data.newPlusOnes ?? [])
 
       await Promise.all(
         data.answersToQuestions.map(async (answer: AnswerToQuestion) => {
@@ -210,33 +215,50 @@ export class RsvpSubmissionService {
   }
 
   /**
-   * A submission may only rename tag-alongs, and only ones in the same household
-   * as the guests it RSVPs for, so a public RSVP can't rename arbitrary guests.
+   * A submission may only rename tag-alongs and add +1s for "Plus One"-tagged
+   * hosts, all in the same household as the guests it RSVPs for, so a public
+   * RSVP can't touch other households.
    */
-  private async ensurePlusOnesRenamable(
+  private async ensurePlusOnesAllowed(
     weddingId: string,
-    data: Pick<SubmitRsvpSchemaInput, 'rsvpResponses' | 'plusOneNames'>
+    data: Pick<SubmitRsvpSchemaInput, 'rsvpResponses' | 'plusOneNames' | 'newPlusOnes'>
   ): Promise<void> {
     const plusOneNames = data.plusOneNames ?? []
-    if (plusOneNames.length === 0) return
+    const newPlusOnes = data.newPlusOnes ?? []
+    if (plusOneNames.length === 0 && newPlusOnes.length === 0) return
 
     const guestIds = [
       ...new Set([
         ...data.rsvpResponses.map((response) => response.guestId),
         ...plusOneNames.map((entry) => entry.guestId),
+        ...newPlusOnes.map((entry) => entry.guestId),
       ]),
     ]
     const guests = await this.db.guest.findMany({
       where: { id: { in: guestIds }, weddingId },
-      select: { id: true, householdId: true, isTagAlong: true },
+      select: {
+        id: true,
+        householdId: true,
+        isTagAlong: true,
+        guestTagAssignments: { select: { guestTag: { select: { name: true } } } },
+      },
     })
     const guestsById = new Map(guests.map((guest) => [guest.id, guest]))
     const householdIds = new Set(guests.map((guest) => guest.householdId))
-    const allTagAlongs = plusOneNames.every(
+    const renamesAreTagAlongs = plusOneNames.every(
       (entry) => guestsById.get(entry.guestId)?.isTagAlong === true
     )
+    const hostsAreTagged = newPlusOnes.every((entry) => {
+      const host = guestsById.get(entry.guestId)
+      return !!host && hasPlusOneTag(host)
+    })
 
-    if (guests.length !== guestIds.length || householdIds.size !== 1 || !allTagAlongs) {
+    if (
+      guests.length !== guestIds.length ||
+      householdIds.size !== 1 ||
+      !renamesAreTagAlongs ||
+      !hostsAreTagged
+    ) {
       throw new TRPCError({
         code: 'FORBIDDEN',
         message: 'Invalid plus-one in RSVP submission',
@@ -244,11 +266,71 @@ export class RsvpSubmissionService {
     }
   }
 
+  /**
+   * Add each new +1 as a tag-along in the host's household, invited to the
+   * host's events with the host's answer. Hosts whose slot is already used (for
+   * example a resubmitted RSVP) are skipped rather than given a second guest.
+   */
+  private async createPlusOnes(
+    tx: Prisma.TransactionClient,
+    newPlusOnes: SubmitRsvpSchemaInput['newPlusOnes']
+  ): Promise<void> {
+    const [first] = newPlusOnes
+    if (!first) return
+
+    const host = await tx.guest.findUniqueOrThrow({
+      where: { id: first.guestId },
+      select: { householdId: true },
+    })
+    const householdGuests = await tx.guest.findMany({
+      where: { householdId: host.householdId },
+      select: {
+        id: true,
+        weddingId: true,
+        isTagAlong: true,
+        guestTagAssignments: { select: { guestTag: { select: { name: true } } } },
+        invitations: { select: { eventId: true, rsvp: true } },
+      },
+    })
+    const eligibleHostIds = new Set(plusOneEligibleHostIds(householdGuests))
+    const now = new Date()
+
+    for (const entry of newPlusOnes) {
+      const hostGuest = householdGuests.find((guest) => guest.id === entry.guestId)
+      if (!hostGuest || !eligibleHostIds.has(entry.guestId)) continue
+
+      await tx.guest.create({
+        data: {
+          weddingId: hostGuest.weddingId,
+          householdId: host.householdId,
+          firstName: entry.firstName,
+          lastName: entry.lastName,
+          isTagAlong: true,
+          isPrimaryContact: false,
+          ageGroup: 'ADULT',
+          invitations: {
+            create: hostGuest.invitations
+              .filter((invitation) => invitation.rsvp !== 'Not Invited')
+              .map((invitation) => ({
+                weddingId: hostGuest.weddingId,
+                eventId: invitation.eventId,
+                rsvp: invitation.rsvp,
+                ...(invitation.rsvp === 'Invited' ? {} : { submittedAt: now }),
+              })),
+          },
+        },
+      })
+    }
+  }
+
   private async ensureSubmissionBelongsToWedding(
     weddingId: string,
-    data: Pick<SubmitRsvpSchemaInput, 'rsvpResponses' | 'answersToQuestions' | 'plusOneNames'>
+    data: Pick<
+      SubmitRsvpSchemaInput,
+      'rsvpResponses' | 'answersToQuestions' | 'plusOneNames' | 'newPlusOnes'
+    >
   ): Promise<void> {
-    await this.ensurePlusOnesRenamable(weddingId, data)
+    await this.ensurePlusOnesAllowed(weddingId, data)
 
     if (data.rsvpResponses.length > 0) {
       const invitationCount = await this.invitationRepo.countByWeddingAndGuestEventPairs(

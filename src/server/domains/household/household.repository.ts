@@ -26,6 +26,7 @@ export const rsvpHouseholdSelect = {
       guestTagAssignments: {
         select: {
           guestTagId: true,
+          guestTag: { select: { name: true } },
         },
       },
     },

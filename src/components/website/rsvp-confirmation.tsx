@@ -6,7 +6,7 @@ import type { Dispatch, SetStateAction } from 'react'
 import { FaCircleCheck } from 'react-icons/fa6'
 import { RxCrossCircled } from 'react-icons/rx'
 import type { Event, RsvpFormResponse } from '~/app/utils/shared-types'
-import { useRsvpForm } from '~/components/contexts/rsvp-form-context'
+import { type PlusOneName, useRsvpForm } from '~/components/contexts/rsvp-form-context'
 
 type RsvpConfirmationProps = {
   basePath: string
@@ -47,6 +47,7 @@ export default function RsvpConfirmation({ basePath, setCurrentStep }: RsvpConfi
               key={event.id}
               event={event}
               rsvpResponses={rsvpFormData.rsvpResponses}
+              newPlusOnes={rsvpFormData.newPlusOnes ?? {}}
             />
           )
         })}
@@ -58,9 +59,11 @@ export default function RsvpConfirmation({ basePath, setCurrentStep }: RsvpConfi
 const ConfirmationListItem = ({
   event,
   rsvpResponses,
+  newPlusOnes,
 }: {
   event: Event
   rsvpResponses: RsvpFormResponse[]
+  newPlusOnes: Record<number, PlusOneName>
 }) => {
   const tCommon = useTranslations('common')
   return (
@@ -81,6 +84,12 @@ const ConfirmationListItem = ({
                 <RxCrossCircled size={22} />
               )}
               {response.guestName}
+              {response.rsvp === 'Attending' && newPlusOnes[response.guestId] && (
+                <span>
+                  + {newPlusOnes[response.guestId]?.firstName}{' '}
+                  {newPlusOnes[response.guestId]?.lastName}
+                </span>
+              )}
             </div>
           )
         }

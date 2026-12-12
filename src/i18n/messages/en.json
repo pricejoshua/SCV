@@ -66,7 +66,8 @@
     "yourGuest": "Your guest",
     "plusOneNamePrompt": "Who are you bringing?",
     "plusOneFirstName": "Guest's first name",
-    "plusOneLastName": "Guest's last name"
+    "plusOneLastName": "Guest's last name",
+    "bringingGuest": "Bringing a guest?"
   },
   "questions": {
     "other": "Other",
