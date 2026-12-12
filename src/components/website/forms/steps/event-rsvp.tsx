@@ -6,8 +6,13 @@ import { AiOutlineCalendar } from 'react-icons/ai'
 import { IoIosCheckmarkCircleOutline } from 'react-icons/io'
 import { formatDateStandard } from '~/app/utils/helpers'
 import type { Event, Guest, RsvpFormResponse, StepFormProps } from '~/app/utils/shared-types'
-import { useRsvpForm, useUpdateRsvpForm } from '~/components/contexts/rsvp-form-context'
+import {
+  type PlusOneName,
+  useRsvpForm,
+  useUpdateRsvpForm,
+} from '~/components/contexts/rsvp-form-context'
 import { upsertRsvpResponses } from '~/components/website/forms/rsvp-state'
+import { isUnnamedPlusOne } from '~/lib/guests/plus-one'
 
 interface EventRsvpFormProps extends StepFormProps {
   event: Event
@@ -21,6 +26,7 @@ export default function EventRsvpForm({
   invitedGuests,
 }: EventRsvpFormProps) {
   const tCommon = useTranslations('common')
+  const t = useTranslations('rsvp')
   const rsvpFormData = useRsvpForm()
   const updateRsvpForm = useUpdateRsvpForm()
   const existingResponsesForEvent = useMemo(() => {
@@ -37,7 +43,29 @@ export default function EventRsvpForm({
   const eventResponses = invitedGuests
     .map((guest) => rsvpResponsesByGuestId[guest.id])
     .filter((response): response is RsvpFormResponse => response !== undefined)
-  const hasAnsweredAllGuests = eventResponses.length === invitedGuests.length
+  // Tag-alongs (plus-ones) are named by the household when they're attending.
+  // An unnamed slot starts blank; one the couple already named starts filled in.
+  const [plusOneNames, setPlusOneNames] = useState<Record<number, PlusOneName>>(() =>
+    Object.fromEntries(
+      invitedGuests
+        .filter((guest) => guest.isTagAlong)
+        .map((guest) => [
+          guest.id,
+          rsvpFormData.plusOneNames?.[guest.id] ??
+            (isUnnamedPlusOne(guest)
+              ? { firstName: '', lastName: '' }
+              : { firstName: guest.firstName, lastName: guest.lastName }),
+        ])
+    )
+  )
+  const attendingPlusOneIds = invitedGuests
+    .filter((guest) => guest.isTagAlong && rsvpResponsesByGuestId[guest.id]?.rsvp === 'Attending')
+    .map((guest) => guest.id)
+  const hasNamedAllPlusOnes = attendingPlusOneIds.every((guestId) => {
+    const name = plusOneNames[guestId]
+    return !!name && name.firstName.trim().length > 0 && name.lastName.trim().length > 0
+  })
+  const hasAnsweredAllGuests = eventResponses.length === invitedGuests.length && hasNamedAllPlusOnes
 
   return (
     <div className='flex flex-col gap-5'>
@@ -53,11 +81,16 @@ export default function EventRsvpForm({
       )}
       <ul>
         {invitedGuests.map((guest) => {
+          const plusOneName = plusOneNames[guest.id]
+          const showNameFields =
+            !!plusOneName && rsvpResponsesByGuestId[guest.id]?.rsvp === 'Attending'
           return (
             <li key={guest.id} className='mb-3'>
               <div className='flex items-center justify-between'>
                 <span>
-                  {guest.firstName} {guest.lastName}
+                  {isUnnamedPlusOne(guest)
+                    ? t('yourGuest')
+                    : `${guest.firstName} ${guest.lastName}`}
                 </span>
                 <RsvpSelection
                   eventId={event.id}
@@ -72,6 +105,41 @@ export default function EventRsvpForm({
                   }}
                 />
               </div>
+              {showNameFields && (
+                <div className='mt-2 flex flex-col gap-2'>
+                  <span className='text-sm text-stone-500'>{t('plusOneNamePrompt')}</span>
+                  <div className='flex gap-2'>
+                    <input
+                      type='text'
+                      autoComplete='off'
+                      aria-label={t('plusOneFirstName')}
+                      placeholder={t('plusOneFirstName')}
+                      value={plusOneName.firstName}
+                      onChange={(e) =>
+                        setPlusOneNames((prev) => ({
+                          ...prev,
+                          [guest.id]: { ...plusOneName, firstName: e.target.value },
+                        }))
+                      }
+                      className='w-1/2 border border-stone-400 bg-white p-2 text-black placeholder:text-gray-500'
+                    />
+                    <input
+                      type='text'
+                      autoComplete='off'
+                      aria-label={t('plusOneLastName')}
+                      placeholder={t('plusOneLastName')}
+                      value={plusOneName.lastName}
+                      onChange={(e) =>
+                        setPlusOneNames((prev) => ({
+                          ...prev,
+                          [guest.id]: { ...plusOneName, lastName: e.target.value },
+                        }))
+                      }
+                      className='w-1/2 border border-stone-400 bg-white p-2 text-black placeholder:text-gray-500'
+                    />
+                  </div>
+                </div>
+              )}
             </li>
           )
         })}
@@ -81,8 +149,23 @@ export default function EventRsvpForm({
         disabled={!hasAnsweredAllGuests}
         type='button'
         onClick={() => {
+          const namedPlusOnes = Object.fromEntries(
+            attendingPlusOneIds.map((guestId) => {
+              const name = plusOneNames[guestId] ?? { firstName: '', lastName: '' }
+              return [guestId, { firstName: name.firstName.trim(), lastName: name.lastName.trim() }]
+            })
+          ) as Record<number, PlusOneName>
+          const nextPlusOneNames = { ...rsvpFormData.plusOneNames, ...namedPlusOnes }
+          // Show the typed name (not the placeholder) on the confirmation screen.
+          const responses = eventResponses.map((response) => {
+            const name = nextPlusOneNames[response.guestId]
+            return name
+              ? { ...response, guestName: `${name.firstName} ${name.lastName}` }
+              : response
+          })
           updateRsvpForm({
-            rsvpResponses: upsertRsvpResponses(rsvpFormData.rsvpResponses, eventResponses),
+            rsvpResponses: upsertRsvpResponses(rsvpFormData.rsvpResponses, responses),
+            plusOneNames: nextPlusOneNames,
           })
           goNext?.()
         }}

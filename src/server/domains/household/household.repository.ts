@@ -6,7 +6,7 @@
  */
 
 import type { Prisma, PrismaClient } from '@prisma/client'
-
+import { isUnnamedPlusOne } from '~/lib/guests/plus-one'
 import type {
   Household,
   HouseholdSearchResult,
@@ -359,6 +359,8 @@ export class HouseholdRepository {
     // actually named a specific person rather than a household member each.
     return households.filter((household) =>
       household.guests.some((guest) => {
+        // A placeholder "Guest of …" name would let "guest of" match every plus-one.
+        if (isUnnamedPlusOne(guest)) return false
         const fullName = normalizeNameForSearch(`${guest.firstName} ${guest.lastName}`)
         return terms.every((term) => fullName.includes(term))
       })

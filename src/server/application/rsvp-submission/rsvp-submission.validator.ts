@@ -34,12 +34,22 @@ export const answerToQuestionSchema = z.object({
 export type AnswerToQuestionSchemaInput = z.infer<typeof answerToQuestionSchema>
 
 /**
+ * Name the household gives a granted plus-one (tag-along) at RSVP time
+ */
+export const plusOneNameSchema = z.object({
+  guestId: z.number(),
+  firstName: z.string().trim().min(1).max(100),
+  lastName: z.string().trim().min(1).max(100),
+})
+
+/**
  * Schema for complete RSVP form submission
  */
 export const submitRsvpSchema = z
   .object({
     rsvpResponses: z.array(rsvpResponseSchema),
     answersToQuestions: z.array(answerToQuestionSchema),
+    plusOneNames: z.array(plusOneNameSchema).max(20).optional().default([]),
   })
   .superRefine((data, ctx) => {
     const rsvpKeys = new Set<string>()
@@ -54,6 +64,19 @@ export const submitRsvpSchema = z
         return
       }
       rsvpKeys.add(key)
+    })
+
+    const plusOneIds = new Set<number>()
+    data.plusOneNames.forEach((entry, index) => {
+      if (plusOneIds.has(entry.guestId)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Duplicate plus-one name for the same guest',
+          path: ['plusOneNames', index],
+        })
+        return
+      }
+      plusOneIds.add(entry.guestId)
     })
 
     const answerKeys = new Set<string>()

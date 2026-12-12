@@ -315,8 +315,19 @@ export default function GuestsView({
             invites[invitation.eventId] = invitation.rsvp ?? 'Not Invited'
           })
         } else {
+          // A new plus-one (tag-along) is invited wherever their host is, on events
+          // that allow tag-alongs; everyone else starts uninvited.
+          const hostId = nextMembers.find((other) => other.isPrimaryContact)?.id
+          const hostInvites = new Map(
+            (hostId !== undefined ? (canonicalGuestsById.get(hostId)?.invitations ?? []) : []).map(
+              (invitation) => [invitation.eventId, invitation.rsvp]
+            )
+          )
           events.forEach((event) => {
-            invites[event.id] = 'Not Invited'
+            const hostRsvp = hostInvites.get(event.id)
+            const hostIsInvited = !!hostRsvp && hostRsvp !== 'Not Invited'
+            invites[event.id] =
+              member.isTagAlong && event.allowTagAlongs && hostIsInvited ? 'Invited' : 'Not Invited'
           })
         }
 

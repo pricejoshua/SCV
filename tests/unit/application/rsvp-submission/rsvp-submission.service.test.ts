@@ -375,4 +375,66 @@ describe('RsvpSubmissionService', () => {
       })
     ).rejects.toBeInstanceOf(TRPCError)
   })
+
+  describe('plus-one names', () => {
+    const txGuestUpdate = jest.fn().mockResolvedValue({})
+    const guestFindMany = jest.fn()
+
+    beforeEach(() => {
+      txGuestUpdate.mockClear()
+      mockDb.$transaction.mockImplementation(async (fn: (tx: unknown) => unknown) =>
+        fn({ __tx: true, guest: { update: txGuestUpdate } })
+      )
+      Object.assign(mockDb, { guest: { findMany: guestFindMany } })
+      mockGuestCountByIdsInWedding.mockResolvedValue(2)
+      mockCountByWeddingAndGuestEventPairs.mockResolvedValue(2)
+    })
+
+    const submission = {
+      subUrl: 'ash-and-jamie',
+      rsvpResponses: [
+        { eventId: 'event-123', guestId: 1, rsvp: 'Attending' },
+        { eventId: 'event-123', guestId: 2, rsvp: 'Attending' },
+      ],
+      answersToQuestions: [],
+      plusOneNames: [{ guestId: 2, firstName: 'Sam', lastName: 'Lee' }],
+    }
+
+    it('renames a tag-along in the same household', async () => {
+      guestFindMany.mockResolvedValue([
+        { id: 1, householdId: 'h-1', isTagAlong: false },
+        { id: 2, householdId: 'h-1', isTagAlong: true },
+      ])
+
+      await expect(service.submitPublicRsvp(submission)).resolves.toEqual({ success: true })
+      expect(txGuestUpdate).toHaveBeenCalledWith({
+        where: { id: 2 },
+        data: { firstName: 'Sam', lastName: 'Lee' },
+      })
+    })
+
+    it('rejects renaming a guest who is not a tag-along', async () => {
+      guestFindMany.mockResolvedValue([
+        { id: 1, householdId: 'h-1', isTagAlong: false },
+        { id: 2, householdId: 'h-1', isTagAlong: false },
+      ])
+
+      await expect(service.submitPublicRsvp(submission)).rejects.toMatchObject({
+        code: 'FORBIDDEN',
+      })
+      expect(txGuestUpdate).not.toHaveBeenCalled()
+    })
+
+    it('rejects renaming a tag-along from another household', async () => {
+      guestFindMany.mockResolvedValue([
+        { id: 1, householdId: 'h-1', isTagAlong: false },
+        { id: 2, householdId: 'h-2', isTagAlong: true },
+      ])
+
+      await expect(service.submitPublicRsvp(submission)).rejects.toMatchObject({
+        code: 'FORBIDDEN',
+      })
+      expect(txGuestUpdate).not.toHaveBeenCalled()
+    })
+  })
 })

@@ -109,6 +109,11 @@ export default function MainRsvpForm({
         )
 
         if (invitedGuests !== undefined && invitedGuests.length > 0) {
+          // Question steps label a plus-one by the name the household typed.
+          const withTypedName = (guest: (typeof invitedGuests)[number]) => {
+            const name = rsvpFormData.plusOneNames?.[guest.id]
+            return name ? { ...guest, ...name } : guest
+          }
           acc.push(<EventRsvpForm event={event} invitedGuests={invitedGuests} />)
           // Only show question steps for guests who confirmed attendance.
           // Fall back to all invited guests if responses haven't been recorded yet.
@@ -124,10 +129,11 @@ export default function MainRsvpForm({
             : invitedGuests
           for (const question of event.questions) {
             guestsForQuestions.forEach((guest) => {
+              const namedGuest = withTypedName(guest)
               if (question.type === 'Text') {
-                acc.push(<QuestionShortAnswer question={question} guest={guest} />)
+                acc.push(<QuestionShortAnswer question={question} guest={namedGuest} />)
               } else {
-                acc.push(<QuestionMultipleChoice question={question} guest={guest} />)
+                acc.push(<QuestionMultipleChoice question={question} guest={namedGuest} />)
               }
             })
           }
@@ -145,7 +151,12 @@ export default function MainRsvpForm({
 
     numSteps.current = newSteps.length + NUM_STATIC_STEPS
     return newSteps
-  }, [weddingData, rsvpFormData.selectedHousehold, rsvpFormData.rsvpResponses])
+  }, [
+    weddingData,
+    rsvpFormData.selectedHousehold,
+    rsvpFormData.rsvpResponses,
+    rsvpFormData.plusOneNames,
+  ])
 
   return (
     // pt-24 reserves space for the fixed ProgressBar so the first step's copy
@@ -199,11 +210,21 @@ export default function MainRsvpForm({
             }
           )
 
+          // Only send names for plus-ones who are actually coming to something.
+          const plusOneNames = Object.entries(rsvpFormData.plusOneNames ?? {})
+            .map(([guestId, name]) => ({ guestId: Number(guestId), ...name }))
+            .filter(({ guestId }) =>
+              rsvpFormData.rsvpResponses.some(
+                (response) => response.guestId === guestId && response.rsvp === 'Attending'
+              )
+            )
+
           submitRsvpForm.mutate({
             subUrl,
             ...(token ? { token } : {}),
             rsvpResponses: rsvpFormData.rsvpResponses,
             answersToQuestions: rsvpFormData.answersToQuestions,
+            ...(plusOneNames.length > 0 ? { plusOneNames } : {}),
           })
         }}
       >

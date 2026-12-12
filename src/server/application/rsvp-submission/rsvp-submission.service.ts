@@ -54,6 +54,7 @@ export class RsvpSubmissionService {
     return this.submitRsvp({
       rsvpResponses: data.rsvpResponses,
       answersToQuestions: data.answersToQuestions,
+      plusOneNames: data.plusOneNames,
     })
   }
 
@@ -93,6 +94,15 @@ export class RsvpSubmissionService {
     await this.db.$transaction(async (tx) => {
       const txInvitationRepo = new InvitationRepository(tx)
       const txQuestionRepo = new QuestionRepository(tx)
+
+      await Promise.all(
+        (data.plusOneNames ?? []).map((entry) =>
+          tx.guest.update({
+            where: { id: entry.guestId },
+            data: { firstName: entry.firstName, lastName: entry.lastName },
+          })
+        )
+      )
 
       await Promise.all(
         data.rsvpResponses.map(async (response: RsvpResponse) => {
@@ -199,10 +209,47 @@ export class RsvpSubmissionService {
     return weddingId
   }
 
+  /**
+   * A submission may only rename tag-alongs, and only ones in the same household
+   * as the guests it RSVPs for, so a public RSVP can't rename arbitrary guests.
+   */
+  private async ensurePlusOnesRenamable(
+    weddingId: string,
+    data: Pick<SubmitRsvpSchemaInput, 'rsvpResponses' | 'plusOneNames'>
+  ): Promise<void> {
+    const plusOneNames = data.plusOneNames ?? []
+    if (plusOneNames.length === 0) return
+
+    const guestIds = [
+      ...new Set([
+        ...data.rsvpResponses.map((response) => response.guestId),
+        ...plusOneNames.map((entry) => entry.guestId),
+      ]),
+    ]
+    const guests = await this.db.guest.findMany({
+      where: { id: { in: guestIds }, weddingId },
+      select: { id: true, householdId: true, isTagAlong: true },
+    })
+    const guestsById = new Map(guests.map((guest) => [guest.id, guest]))
+    const householdIds = new Set(guests.map((guest) => guest.householdId))
+    const allTagAlongs = plusOneNames.every(
+      (entry) => guestsById.get(entry.guestId)?.isTagAlong === true
+    )
+
+    if (guests.length !== guestIds.length || householdIds.size !== 1 || !allTagAlongs) {
+      throw new TRPCError({
+        code: 'FORBIDDEN',
+        message: 'Invalid plus-one in RSVP submission',
+      })
+    }
+  }
+
   private async ensureSubmissionBelongsToWedding(
     weddingId: string,
-    data: Pick<SubmitRsvpSchemaInput, 'rsvpResponses' | 'answersToQuestions'>
+    data: Pick<SubmitRsvpSchemaInput, 'rsvpResponses' | 'answersToQuestions' | 'plusOneNames'>
   ): Promise<void> {
+    await this.ensurePlusOnesRenamable(weddingId, data)
+
     if (data.rsvpResponses.length > 0) {
       const invitationCount = await this.invitationRepo.countByWeddingAndGuestEventPairs(
         weddingId,

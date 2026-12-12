@@ -62,7 +62,11 @@
     "confirmationTitle": "¡listo! esto es lo que le enviamos a {brideFirstName} & {groomFirstName}",
     "backToHomepage": "REGRESAR AL INICIO",
     "yourRsvpResponse": "Tu confirmación de asistencia",
-    "updateResponse": "Actualizar respuesta"
+    "updateResponse": "Actualizar respuesta",
+    "yourGuest": "Tu invitado",
+    "plusOneNamePrompt": "¿A quién traes?",
+    "plusOneFirstName": "Nombre del invitado",
+    "plusOneLastName": "Apellido del invitado"
   },
   "questions": {
     "other": "Otra opción",

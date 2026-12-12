@@ -62,7 +62,11 @@
     "confirmationTitle": "all set! here's what we sent {brideFirstName} & {groomFirstName}",
     "backToHomepage": "BACK TO HOMEPAGE",
     "yourRsvpResponse": "Your RSVP Response",
-    "updateResponse": "Update Response"
+    "updateResponse": "Update Response",
+    "yourGuest": "Your guest",
+    "plusOneNamePrompt": "Who are you bringing?",
+    "plusOneFirstName": "Guest's first name",
+    "plusOneLastName": "Guest's last name"
   },
   "questions": {
     "other": "Other",

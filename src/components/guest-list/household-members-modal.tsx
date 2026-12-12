@@ -22,6 +22,7 @@ import {
 } from '~/components/ui/select'
 import { AGE_GROUP_OPTIONS, MAX_TAGS_PER_GUEST } from '~/lib/constants'
 import { optionalEmailSchema } from '~/lib/email/optional-email'
+import { plusOnePlaceholderName } from '~/lib/guests/plus-one'
 import { api } from '~/trpc/react'
 
 export type HouseholdMemberDraft = {
@@ -162,6 +163,30 @@ export function HouseholdMembersModal(props: Readonly<HouseholdMembersModalProps
     ])
   }
 
+  // A +1 the couple grants before knowing who it is: a tag-along with a
+  // placeholder name ("Guest of Jane Smith") that the household fills in at RSVP.
+  const addPlusOne = () => {
+    setSaveError(null)
+    setDraftMembers((previous) => {
+      const host = previous.find((member) => member.isPrimaryContact) ?? previous[0]
+      const name = host
+        ? plusOnePlaceholderName(host)
+        : { firstName: 'Guest', lastName: 'of household' }
+      return [
+        ...previous,
+        {
+          ...name,
+          email: null,
+          phone: null,
+          tagIds: [],
+          ageGroup: 'ADULT',
+          isPrimaryContact: false,
+          isTagAlong: true,
+        },
+      ]
+    })
+  }
+
   const toggleTag = (memberIndex: number, tagId: string) => {
     setSaveError(null)
     setDraftMembers((previous) =>
@@ -188,7 +213,8 @@ export function HouseholdMembersModal(props: Readonly<HouseholdMembersModalProps
           <DialogTitle>Manage Household Members</DialogTitle>
           <DialogDescription>
             Add, update, or remove people in this household, including their emails and phone
-            numbers, before saving.
+            numbers, before saving. &ldquo;Add +1&rdquo; grants an unnamed plus-one that the
+            household names when they RSVP.
           </DialogDescription>
         </DialogHeader>
 
@@ -217,9 +243,19 @@ export function HouseholdMembersModal(props: Readonly<HouseholdMembersModalProps
         )}
 
         <DialogFooter className='justify-between sm:justify-between'>
-          <Button type='button' variant='outline' onClick={addMember}>
-            Add guest
-          </Button>
+          <div className='flex gap-2'>
+            <Button type='button' variant='outline' onClick={addMember}>
+              Add guest
+            </Button>
+            <Button
+              type='button'
+              variant='outline'
+              onClick={addPlusOne}
+              title='Adds an unnamed plus-one the household names when they RSVP'
+            >
+              Add +1
+            </Button>
+          </div>
           <div className='flex gap-2'>
             <Button type='button' variant='outline' onClick={() => onOpenChange(false)}>
               Cancel
