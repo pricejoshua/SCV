@@ -1,7 +1,8 @@
 import { TRPCError } from '@trpc/server'
 
-import { calculateDaysRemaining, formatDateNumber } from '~/app/utils/helpers'
+import { formatDateNumber } from '~/app/utils/helpers'
 import { deriveWeddingSubUrl } from '~/lib/website-slug'
+import { calculateDaysRemaining, getWeddingDate } from '~/lib/wedding-countdown'
 import type { HouseholdInviteService } from '~/server/application/household-invite/household-invite.service'
 import type { AuthzContext } from '~/server/authz/authorization.types'
 import { requirePermission } from '~/server/authz/permission-checker'
@@ -215,7 +216,7 @@ export class WebsiteManagementService {
         message: 'Failed to fetch wedding data.',
       })
     }
-    const weddingDate = events.find((event) => event.name === 'Wedding Day')?.date
+    const weddingDate = getWeddingDate(events)
     const homeSection = sections.find((section) => section.type === WebsiteSectionType.HOME)
     const homeContent =
       homeSection?.isEnabled && homeSection.type === WebsiteSectionType.HOME
@@ -264,6 +265,7 @@ export class WebsiteManagementService {
           year: 'numeric',
           month: 'short',
           day: 'numeric',
+          timeZone: 'UTC',
         }),
         numberFormat: formatDateNumber(weddingDate),
       },

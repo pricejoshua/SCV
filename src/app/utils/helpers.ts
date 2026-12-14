@@ -12,9 +12,9 @@ function formatDateStandard(date: Date | null | undefined) {
 function formatDateNumber(date: Date | null | undefined) {
   if (!date) return
   const d = new Date(date)
-  let month = `${d.getMonth() + 1}`
-  let day = `${d.getDate()}`
-  const year = d.getFullYear()
+  let month = `${d.getUTCMonth() + 1}`
+  let day = `${d.getUTCDate()}`
+  const year = d.getUTCFullYear()
 
   if (month.length < 2) month = `0${month}`
   if (day.length < 2) day = `0${day}`
@@ -26,9 +26,9 @@ function formatDateNumber(date: Date | null | undefined) {
 function formatDateHTML5(date: Date | null | undefined) {
   if (!date) return undefined
   const d = new Date(date)
-  let month = `${d.getMonth() + 1}`
-  let day = `${d.getDate()}`
-  const year = d.getFullYear()
+  let month = `${d.getUTCMonth() + 1}`
+  let day = `${d.getUTCDate()}`
+  const year = d.getUTCFullYear()
 
   if (month.length < 2) month = `0${month}`
   if (day.length < 2) day = `0${day}`
@@ -68,19 +68,6 @@ function convertDate(date: Date | null) {
   ]
 
   return `${daysOfTheWeek[day]}, ${abbreviatedMonths[month]} ${datee + 1}`
-}
-
-function calculateDaysRemaining(weddingDate: Date | null | undefined) {
-  if (!weddingDate) return undefined
-
-  const treatAsUTC = (date: Date): number => {
-    const result = new Date(date)
-    result.setMinutes(result.getMinutes() - result.getTimezoneOffset())
-    return result.getTime()
-  }
-
-  const millisecondsPerDay = 24 * 60 * 60 * 1000
-  return Math.ceil((treatAsUTC(weddingDate) - treatAsUTC(new Date())) / millisecondsPerDay)
 }
 
 // returns an array of times from 12pm to 11:45am (24hrs) in 15min increments
@@ -146,7 +133,6 @@ const dataUrlToFile = (url: string, fileName: string) => {
 }
 
 export {
-  calculateDaysRemaining,
   convertDate,
   dataUrlToFile,
   debounce,

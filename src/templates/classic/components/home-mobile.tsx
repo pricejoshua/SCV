@@ -22,7 +22,9 @@ export function ClassicHomeMobile({
         </h1>
         <p className='text-lg'>{weddingData.date?.standardFormat ?? 'Date To Be Announced'}</p>
         {weddingData.daysRemaining > 0 && (
-          <p className='text-lg'>{weddingData.daysRemaining} Days To Go!</p>
+          <p className='text-lg'>
+            {weddingData.daysRemaining} {weddingData.daysRemaining === 1 ? 'Day' : 'Days'} To Go!
+          </p>
         )}
         {website.isRsvpEnabled && (
           <Link

@@ -1,6 +1,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { formatDateStandard } from '~/app/utils/helpers'
+import { formatDaysToGo } from '~/lib/wedding-countdown'
 import { AureliaCoupleGallery, AureliaHeaderImage } from '~/templates/aurelia/components/media'
 import { AureliaNavbar } from '~/templates/aurelia/components/navbar'
 import { AureliaSections } from '~/templates/aurelia/components/sections'
@@ -40,7 +41,7 @@ export function AureliaHome({ weddingData, path, introText }: Readonly<TemplateS
         </div>
         {weddingData.daysRemaining > 0 && (
           <p className='text-muted-foreground text-sm tracking-[0.2em]'>
-            {weddingData.daysRemaining} days to go
+            {formatDaysToGo(weddingData.daysRemaining)}
           </p>
         )}
         <AureliaNavbar path={path} isRsvpEnabled={website.isRsvpEnabled} />

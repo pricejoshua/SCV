@@ -34,7 +34,10 @@ export function ClassicSaveTheDate({ weddingData, path }: Readonly<TemplateSurfa
             </p>
             {venue ? <p className='text-lg uppercase tracking-[0.3em]'>{venue}</p> : null}
             {weddingData.daysRemaining > 0 && (
-              <p className='text-lg'>{weddingData.daysRemaining} Days To Go!</p>
+              <p className='text-lg'>
+                {weddingData.daysRemaining} {weddingData.daysRemaining === 1 ? 'Day' : 'Days'} To
+                Go!
+              </p>
             )}
             {copy?.message ? (
               <p className='max-w-xl whitespace-pre-line text-base leading-8 tracking-normal'>

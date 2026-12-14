@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { AddToCalendarButtons } from '~/components/website/add-to-calendar-buttons'
 import { buildSaveTheDateCalendarLinks } from '~/lib/website/calendar'
+import { formatDaysToGo } from '~/lib/wedding-countdown'
 import { AureliaHeaderImage } from '~/templates/aurelia/components/media'
 import type { TemplateSurfaceProps } from '~/templates/types'
 
@@ -43,7 +44,7 @@ export function AureliaSaveTheDate({ weddingData, path }: Readonly<TemplateSurfa
       {venue ? <p className='text-foreground text-sm uppercase tracking-[0.3em]'>{venue}</p> : null}
       {weddingData.daysRemaining > 0 && (
         <p className='text-muted-foreground text-sm tracking-[0.2em]'>
-          {weddingData.daysRemaining} days to go
+          {formatDaysToGo(weddingData.daysRemaining)}
         </p>
       )}
       {copy?.message ? (

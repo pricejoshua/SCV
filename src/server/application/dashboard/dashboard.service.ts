@@ -16,8 +16,9 @@
  * separate application-level orchestration from domain logic.
  */
 
-import { calculateDaysRemaining, formatDateNumber } from '~/app/utils/helpers'
+import { formatDateNumber } from '~/app/utils/helpers'
 import { isAssignedToUser } from '~/lib/task-assignee'
+import { calculateDaysRemaining, getWeddingEvent } from '~/lib/wedding-countdown'
 import type {
   DashboardData,
   EventWithStats,
@@ -121,10 +122,10 @@ export class DashboardService {
       // For now, return minimal wedding data without website
     }
 
-    // Get wedding date and location from the first event (created as "Ceremony" during onboarding)
-    const primaryEvent = events[0]
-    const weddingDate = primaryEvent?.date
-    const weddingLocation = primaryEvent?.venue
+    // Same event the public website counts down to
+    const weddingEvent = getWeddingEvent(events)
+    const weddingDate = weddingEvent?.date
+    const weddingLocation = weddingEvent?.venue
 
     // Build wedding data (names come from the Wedding entity, not the User)
     const weddingData = await this.buildWeddingData(website, wedding, weddingDate, weddingLocation)
@@ -256,6 +257,7 @@ export class DashboardService {
           year: 'numeric',
           month: 'short',
           day: 'numeric',
+          timeZone: 'UTC',
         }),
         numberFormat: formatDateNumber(weddingDate),
       },

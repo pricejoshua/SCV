@@ -20,7 +20,9 @@ export function ClassicHome({ weddingData, path, introText }: Readonly<TemplateS
           {weddingData.date?.standardFormat ?? 'Date To Be Announced'}
         </span>
         {weddingData.daysRemaining > 0 && (
-          <p className='text-lg'>{weddingData.daysRemaining} Days To Go!</p>
+          <p className='text-lg'>
+            {weddingData.daysRemaining} {weddingData.daysRemaining === 1 ? 'Day' : 'Days'} To Go!
+          </p>
         )}
         <ClassicNavbar path={path} isRsvpEnabled={website.isRsvpEnabled} />
         {website.isRsvpEnabled && (

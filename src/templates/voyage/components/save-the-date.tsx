@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { AddToCalendarButtons } from '~/components/website/add-to-calendar-buttons'
 import { buildSaveTheDateCalendarLinks } from '~/lib/website/calendar'
+import { formatDaysToGo } from '~/lib/wedding-countdown'
 import type { TemplateSurfaceProps } from '~/templates/types'
 import { HeroBackground } from '~/templates/voyage/components/media'
 import {
@@ -53,7 +54,7 @@ export function VoyageSaveTheDate({ weddingData, path }: Readonly<TemplateSurfac
           ) : null}
           {weddingData.daysRemaining > 0 ? (
             <p className={`${bodyFont} text-[#F7F3EC]/70`}>
-              {weddingData.daysRemaining} days to go
+              {formatDaysToGo(weddingData.daysRemaining)}
             </p>
           ) : null}
           {copy?.message ? (
