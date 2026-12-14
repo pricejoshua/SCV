@@ -247,4 +247,56 @@ describe('EventRepository - estimatedAttendance', () => {
     // round(0.15 + 0.35 + 0.55 + 0.80 + 0.95) = round(2.80) = 3
     expect(result.estimatedAttendance).toBe(3)
   })
+
+  describe('Plus One tag', () => {
+    const plusOneTag = [{ guestTag: { name: 'Plus One' } }]
+
+    function hostInvitation(
+      rsvp: string,
+      likelihoodOfAttending: number | null,
+      extraGuests: Array<{ id: number; isTagAlong: boolean; guestTagAssignments: [] }> = []
+    ) {
+      const host = { id: 1, isTagAlong: false, guestTagAssignments: plusOneTag }
+      return {
+        rsvp,
+        guest: {
+          id: 1,
+          isTagAlong: false,
+          household: { likelihoodOfAttending, guests: [host, ...extraGuests] },
+        },
+      }
+    }
+
+    async function estimate(invitations: unknown[], allowTagAlongs = true) {
+      mockEventFindManyFn.mockResolvedValue([
+        makeEvent({ invitations: invitations as never, allowTagAlongs }),
+      ])
+      const [firstResult] = await repo.findByWeddingIdWithStats('wedding-1')
+      return expectFirstResult(firstResult).estimatedAttendance
+    }
+
+    it('adds the expected +1 for an attending tagged guest', async () => {
+      // 1 * (1 + 0.6) per host; 5 hosts = 8
+      const hosts = Array.from({ length: 5 }, () => hostInvitation('Attending', null))
+      expect(await estimate(hosts)).toBe(8)
+    })
+
+    it('scales the +1 by the host likelihood when pending', async () => {
+      // 0.95 * 1.6 = 1.52 per host; 5 hosts = 7.6 -> 8
+      const hosts = Array.from({ length: 5 }, () => hostInvitation('Invited', 5))
+      expect(await estimate(hosts)).toBe(8)
+    })
+
+    it('adds nothing once the +1 is named (a tag-along exists)', async () => {
+      const tagAlong = { id: 2, isTagAlong: true, guestTagAssignments: [] as [] }
+      const hosts = Array.from({ length: 5 }, () => hostInvitation('Attending', null, [tagAlong]))
+      expect(await estimate(hosts)).toBe(5)
+    })
+
+    it('adds nothing for declined hosts or events without tag-alongs', async () => {
+      expect(await estimate([hostInvitation('Declined', null)])).toBe(0)
+      const hosts = Array.from({ length: 5 }, () => hostInvitation('Attending', null))
+      expect(await estimate(hosts, false)).toBe(5)
+    })
+  })
 })

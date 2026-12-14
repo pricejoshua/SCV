@@ -7,7 +7,13 @@
 
 import type { PrismaClient } from '@prisma/client'
 
-import { DEFAULT_LIKELIHOOD_WEIGHT, LIKELIHOOD_WEIGHTS, RSVP_STATUS } from '~/lib/constants'
+import {
+  DEFAULT_LIKELIHOOD_WEIGHT,
+  LIKELIHOOD_WEIGHTS,
+  PLUS_ONE_USE_RATE,
+  RSVP_STATUS,
+} from '~/lib/constants'
+import { plusOneEligibleHostIds } from '~/lib/guests/plus-one'
 import type { Event, EventWithQuestions, EventWithStats } from '~/server/domains/event/event.types'
 
 export class EventRepository {
@@ -101,8 +107,21 @@ export class EventRepository {
             rsvp: true,
             guest: {
               select: {
+                id: true,
                 isTagAlong: true,
-                household: { select: { likelihoodOfAttending: true } },
+                household: {
+                  select: {
+                    likelihoodOfAttending: true,
+                    // To spot "Plus One"-tagged guests whose +1 isn't named yet
+                    guests: {
+                      select: {
+                        id: true,
+                        isTagAlong: true,
+                        guestTagAssignments: { select: { guestTag: { select: { name: true } } } },
+                      },
+                    },
+                  },
+                },
               },
             },
           },
@@ -126,19 +145,26 @@ export class EventRepository {
         notInvited: countedInvitations.filter((inv) => inv.rsvp === RSVP_STATUS.NOT_INVITED).length,
       }
 
-      // Estimate attendance: confirmed RSVPs count as-is, pending use likelihood weights
+      // Estimate attendance: confirmed RSVPs count as-is, pending use likelihood weights.
+      // A "Plus One"-tagged guest with an unused slot adds PLUS_ONE_USE_RATE of a
+      // guest on top of their own chance of coming (once named, the +1 is a
+      // tag-along with their own invitation and counts like anyone else).
       const estimatedAttendance = Math.round(
         countedInvitations
           .filter((inv) => inv.rsvp !== RSVP_STATUS.NOT_INVITED)
           .reduce((sum, inv) => {
-            if (inv.rsvp === RSVP_STATUS.ATTENDING) return sum + 1
             if (inv.rsvp === RSVP_STATUS.DECLINED) return sum
             const likelihood = inv.guest.household.likelihoodOfAttending
             const weight =
-              likelihood != null
-                ? (LIKELIHOOD_WEIGHTS[likelihood] ?? DEFAULT_LIKELIHOOD_WEIGHT)
-                : DEFAULT_LIKELIHOOD_WEIGHT
-            return sum + weight
+              inv.rsvp === RSVP_STATUS.ATTENDING
+                ? 1
+                : likelihood != null
+                  ? (LIKELIHOOD_WEIGHTS[likelihood] ?? DEFAULT_LIKELIHOOD_WEIGHT)
+                  : DEFAULT_LIKELIHOOD_WEIGHT
+            const hasOpenPlusOne =
+              event.allowTagAlongs &&
+              plusOneEligibleHostIds(inv.guest.household.guests ?? []).includes(inv.guest.id)
+            return sum + weight * (hasOpenPlusOne ? 1 + PLUS_ONE_USE_RATE : 1)
           }, 0)
       )
 

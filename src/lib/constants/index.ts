@@ -8,6 +8,7 @@ export {
   DEFAULT_LIKELIHOOD_WEIGHT,
   LIKELIHOOD_LABELS,
   LIKELIHOOD_WEIGHTS,
+  PLUS_ONE_USE_RATE,
 } from '~/lib/constants/attendance'
 export {
   AGE_GROUP_OPTIONS,

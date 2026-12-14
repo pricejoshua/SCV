@@ -23,6 +23,14 @@ export const LIKELIHOOD_WEIGHTS: Record<number, number> = {
 export const DEFAULT_LIKELIHOOD_WEIGHT = 0.65
 
 /**
+ * Share of granted plus-ones expected to actually be used. A guest tagged
+ * "Plus One" who hasn't named a guest yet adds this much on top of their own
+ * expected attendance. Wedding planning guides commonly put plus-one uptake at
+ * roughly half to two-thirds; 0.6 sits in the middle of that range.
+ */
+export const PLUS_ONE_USE_RATE = 0.6
+
+/**
  * Display labels for the 1-5 likelihoodOfAttending scale.
  */
 export const LIKELIHOOD_LABELS = ['Unlikely', 'Not Sure', 'Maybe', 'Likely', 'Very Likely'] as const
