@@ -18,3 +18,9 @@ export type GuestTagWithGuestCount = GuestTag & {
     guestTagAssignments: number
   }
 }
+
+export type BulkAssignGuestTagInput = {
+  tagId: string
+  guestIds: number[]
+  action: 'add' | 'remove'
+}

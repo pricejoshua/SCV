@@ -58,6 +58,7 @@ jest.mock('~/components/ui/select', () => {
   }
 })
 
+const mockBulkAssign = jest.fn()
 let mockTagsData: Array<{ id: string; name: string; color?: string | null }> = []
 
 jest.mock('~/trpc/react', () => ({
@@ -88,6 +89,11 @@ jest.mock('~/trpc/react', () => ({
       },
       create: {
         useMutation: () => ({ mutate: jest.fn() }),
+      },
+      bulkAssign: {
+        useMutation: () => ({
+          mutateAsync: (...args: unknown[]) => mockBulkAssign(...args),
+        }),
       },
     },
     communicationLog: {
@@ -553,6 +559,51 @@ describe('GuestsView', () => {
 
     expect(screen.getByRole('columnheader', { name: 'Person' })).toBeInTheDocument()
     expect(screen.getByRole('columnheader', { name: 'Household' })).toBeInTheDocument()
+  })
+
+  it('bulk-tags selected guests from the table and filters by missing tag', async () => {
+    mockTagsData = [
+      { id: 'family', name: 'Family', color: null },
+      { id: '00000000-0000-4000-8000-000000000001', name: 'Plus One', color: null },
+    ]
+    mockBulkAssign.mockReset()
+    mockBulkAssign.mockResolvedValue({ updated: 2 })
+    render(
+      <GuestsView
+        events={events}
+        households={householdsWithSecondFamily}
+        selectedEventId='all'
+        setPrefillHousehold={jest.fn()}
+        setPrefillEvent={jest.fn()}
+        onImportClick={jest.fn()}
+      />
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Table view' }))
+    expect(screen.queryByRole('button', { name: 'Sort by Name' })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select Alex Rivera' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select Jamie Rivera' }))
+    expect(screen.getByText('2 guests selected')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add tag' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Plus One' }))
+
+    await waitFor(() =>
+      expect(mockBulkAssign).toHaveBeenCalledWith({
+        guestIds: [1, 2],
+        tagId: '00000000-0000-4000-8000-000000000001',
+        action: 'add',
+      })
+    )
+    expect(mockRefresh).toHaveBeenCalled()
+
+    // Alex has Family, Jamie doesn't: the person-level filter shows only Jamie
+    fireEvent.click(screen.getByRole('button', { name: 'Guest Tag' }))
+    fireEvent.click(screen.getAllByRole('button', { name: 'Family' })[1] as HTMLElement)
+    expect(screen.queryByText('Alex Rivera')).not.toBeInTheDocument()
+    expect(screen.getByText('Jamie Rivera')).toBeInTheDocument()
+    mockTagsData = []
   })
 
   it('should show and clear active search state via the Clear control', () => {

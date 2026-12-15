@@ -11,6 +11,7 @@ import { createTRPCRouter, protectedProcedure } from '~/server/api/trpc'
 import { requireActiveWeddingId } from '~/server/authz/active-wedding'
 import { guestTagService } from '~/server/domains/guest-tag'
 import {
+  bulkAssignGuestTagSchema,
   createGuestTagSchema,
   guestTagIdSchema,
   updateGuestTagSchema,
@@ -66,4 +67,14 @@ export const guestTagRouter = createTRPCRouter({
     const weddingId = requireActiveWeddingId(ctx.auth.activeWeddingId)
     return guestTagService.delete(ctx.authz, input, weddingId)
   }),
+
+  /**
+   * Add or remove one tag on many guests
+   */
+  bulkAssign: protectedProcedure
+    .input(bulkAssignGuestTagSchema)
+    .mutation(async ({ ctx, input }) => {
+      const weddingId = requireActiveWeddingId(ctx.auth.activeWeddingId)
+      return guestTagService.bulkAssign(ctx.authz, weddingId, input)
+    }),
 })

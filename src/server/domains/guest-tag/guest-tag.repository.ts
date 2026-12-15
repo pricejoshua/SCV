@@ -88,4 +88,30 @@ export class GuestTagRepository {
 
     return tag !== null
   }
+
+  async countGuestsInWedding(guestIds: number[], weddingId: string): Promise<number> {
+    return this.db.guest.count({ where: { id: { in: guestIds }, weddingId } })
+  }
+
+  /**
+   * Tag every guest; guests who already have the tag are skipped
+   * @returns number of new assignments
+   */
+  async addToGuests(guestTagId: string, guestIds: number[]): Promise<number> {
+    const result = await this.db.guestTagAssignment.createMany({
+      data: guestIds.map((guestId) => ({ guestId, guestTagId })),
+      skipDuplicates: true,
+    })
+    return result.count
+  }
+
+  /**
+   * @returns number of removed assignments
+   */
+  async removeFromGuests(guestTagId: string, guestIds: number[]): Promise<number> {
+    const result = await this.db.guestTagAssignment.deleteMany({
+      where: { guestTagId, guestId: { in: guestIds } },
+    })
+    return result.count
+  }
 }

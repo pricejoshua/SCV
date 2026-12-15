@@ -1,3 +1,4 @@
+import { useRouter } from 'next/navigation'
 import {
   type Dispatch,
   type SetStateAction,
@@ -23,6 +24,11 @@ import GuestSearchFilter from '~/components/guest-list/guest-search-filter'
 import type { HouseholdMemberDraft } from '~/components/guest-list/household-members-modal'
 import { GuestDetailDrawer } from '~/components/guest-list/v2/drawer/guest-detail-drawer'
 import { GuestCardsList } from '~/components/guest-list/v2/list/guest-cards-list'
+import {
+  EMPTY_GUEST_FILTERS,
+  filterHouseholds,
+  type GuestListFilters,
+} from '~/components/guest-list/v2/list/guest-filters'
 import { GuestIndividualTable } from '~/components/guest-list/v2/list/guest-individual-table'
 import {
   ListToolbar,
@@ -68,7 +74,13 @@ export default function GuestsView({
   const utils = api.useUtils()
   const { data: allTags = [] } = api.guestTag.getAll.useQuery()
   const toggleGuestForm = useToggleGuestForm()
-  const [filteredHouseholds, setFilteredHouseholds] = useState(households)
+  const router = useRouter()
+  const [localHouseholds, setLocalHouseholds] = useState(households)
+  const [filters, setFilters] = useState<GuestListFilters>(EMPTY_GUEST_FILTERS)
+  const filteredHouseholds = useMemo(
+    () => filterHouseholds(localHouseholds, filters),
+    [localHouseholds, filters]
+  )
   const [nameSort, setNameSort] = useState<'none' | 'ascending' | 'descending'>('none')
   const [partySort, setPartySort] = useState<'none' | 'ascending' | 'descending'>('none')
   const [selectedHouseholdId, setSelectedHouseholdId] = useState<string | undefined>()
@@ -122,8 +134,14 @@ export default function GuestsView({
   }, [filteredHouseholds])
 
   useEffect(() => {
-    setFilteredHouseholds(households)
+    setLocalHouseholds(households)
   }, [households])
+
+  // Filters are per event tab, so a stale RSVP filter can't hide guests on another tab
+  useEffect(() => {
+    void selectedEventId
+    setFilters(EMPTY_GUEST_FILTERS)
+  }, [selectedEventId])
 
   const sortByName = useCallback(() => {
     setNameSort((previous) => {
@@ -265,7 +283,7 @@ export default function GuestsView({
       },
       {
         onSuccess: () => {
-          setFilteredHouseholds((previous) =>
+          setLocalHouseholds((previous) =>
             previous.map((household) => {
               if (household.id !== activeHouseholdId) return household
 
@@ -392,7 +410,7 @@ export default function GuestsView({
           },
           {
             onSuccess: () => {
-              setFilteredHouseholds((previous) =>
+              setLocalHouseholds((previous) =>
                 previous.map((household) => {
                   if (household.id !== activeHouseholdId) return household
 
@@ -506,7 +524,7 @@ export default function GuestsView({
           setSelectedHouseholdId(undefined)
           initializedDrawerHouseholdIdRef.current = undefined
           setEditingSections(new Set())
-          setFilteredHouseholds((previous) =>
+          setLocalHouseholds((previous) =>
             previous.filter((household) => household.id !== householdId)
           )
           toast.success('Party deleted successfully')
@@ -584,6 +602,46 @@ export default function GuestsView({
     },
   })
 
+  const bulkAssignTagMutation = api.guestTag.bulkAssign.useMutation()
+
+  const handleBulkTag = useCallback(
+    async (guestIds: number[], tagId: string, action: 'add' | 'remove') => {
+      const tagName = allTags.find((tag) => tag.id === tagId)?.name ?? 'tag'
+      try {
+        await bulkAssignTagMutation.mutateAsync({ guestIds, tagId, action })
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : 'Failed to update tags')
+        return false
+      }
+      const ids = new Set(guestIds)
+      setLocalHouseholds((previous) =>
+        previous.map((household) => ({
+          ...household,
+          guests: household.guests.map((guest) => {
+            if (!ids.has(guest.id)) return guest
+            const others = (guest.guestTags ?? []).filter((t) => t.tagId !== tagId)
+            return { ...guest, guestTags: action === 'add' ? [...others, { tagId }] : others }
+          }),
+        }))
+      )
+      const people = `${guestIds.length} ${guestIds.length === 1 ? 'guest' : 'guests'}`
+      toast.success(
+        action === 'add' ? `Tagged ${people} "${tagName}"` : `Removed "${tagName}" from ${people}`
+      )
+      void utils.dashboard.getForActiveWorkspace.invalidate()
+      router.refresh()
+      return true
+    },
+    [allTags, bulkAssignTagMutation, router, utils]
+  )
+
+  const handleBulkMarkSent = useCallback(
+    (householdIds: string[]) => {
+      setInvitationSentMutation.mutate({ householdIds, sent: true })
+    },
+    [setInvitationSentMutation]
+  )
+
   const handleSelectHousehold = useCallback((household: HouseholdWithGuests) => {
     setSelectedHouseholdId(household.id)
     setEditingSections(new Set())
@@ -653,7 +711,8 @@ export default function GuestsView({
       )}
       <div className='mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between'>
         <GuestSearchFilter
-          setFilteredHouseholds={setFilteredHouseholds}
+          filters={filters}
+          onFiltersChange={setFilters}
           households={households}
           events={events}
           selectedEventId={selectedEventId}
@@ -692,8 +751,11 @@ export default function GuestsView({
           onViewModeChange={setViewMode}
           workflowMode={workflowMode}
           onWorkflowModeChange={setWorkflowMode}
-          sortStateLabel={sortStateLabel}
+          sortStateLabel={
+            workflowMode === 'personAudit' || viewMode === 'table' ? undefined : sortStateLabel
+          }
           activeSort={activeSort}
+          showSortButtons={workflowMode === 'households' && viewMode === 'cards'}
         />
         {sortedHouseholds.length === 0 ? (
           <AsyncState isEmpty emptyText='No households yet' />
@@ -705,6 +767,10 @@ export default function GuestsView({
             onSelectHousehold={handleSelectHousehold}
             allTags={allTags}
             showContactFilters={workflowMode === 'personAudit'}
+            filters={filters}
+            onBulkTag={handleBulkTag}
+            onBulkMarkSent={handleBulkMarkSent}
+            invitationSentHouseholdIds={invitationSentSet}
           />
         ) : (
           <GuestCardsList

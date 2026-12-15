@@ -25,6 +25,9 @@ export const mockUpdate = jest.fn()
 export const mockDelete = jest.fn()
 export const mockExistsByName = jest.fn()
 export const mockBelongsToWedding = jest.fn()
+export const mockCountGuestsInWedding = jest.fn()
+export const mockAddToGuests = jest.fn()
+export const mockRemoveFromGuests = jest.fn()
 
 // Export mocked class
 export const GuestTagRepository = jest.fn().mockImplementation(() => ({
@@ -35,6 +38,9 @@ export const GuestTagRepository = jest.fn().mockImplementation(() => ({
   delete: mockDelete,
   existsByName: mockExistsByName,
   belongsToWedding: mockBelongsToWedding,
+  countGuestsInWedding: mockCountGuestsInWedding,
+  addToGuests: mockAddToGuests,
+  removeFromGuests: mockRemoveFromGuests,
 }))
 
 // Export reset helper
@@ -46,5 +52,8 @@ export const resetMocks = (): void => {
   mockDelete.mockReset()
   mockExistsByName.mockReset()
   mockBelongsToWedding.mockReset()
+  mockCountGuestsInWedding.mockReset()
+  mockAddToGuests.mockReset()
+  mockRemoveFromGuests.mockReset()
   GuestTagRepository.mockClear()
 }

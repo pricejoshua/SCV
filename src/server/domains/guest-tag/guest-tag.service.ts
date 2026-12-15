@@ -4,6 +4,7 @@ import type { AuthzContext } from '~/server/authz/authorization.types'
 import { requirePermission } from '~/server/authz/permission-checker'
 import type { GuestTagRepository } from '~/server/domains/guest-tag/guest-tag.repository'
 import type {
+  BulkAssignGuestTagInput,
   CreateGuestTagInput,
   GuestTag,
   GuestTagWithGuestCount,
@@ -92,6 +93,34 @@ export class GuestTagService {
     requirePermission(ctx, { guest: ['delete'] })
     await this.assertTagInWeddingScope(id, weddingId)
     return this.repo.delete(id)
+  }
+
+  /**
+   * Add or remove one tag on many guests at once
+   * @throws TRPCError if the tag or any guest is outside the wedding
+   */
+  async bulkAssign(
+    ctx: AuthzContext,
+    weddingId: string,
+    input: BulkAssignGuestTagInput
+  ): Promise<{ updated: number }> {
+    requirePermission(ctx, { guest: ['update'] })
+    await this.assertTagInWeddingScope(input.tagId, weddingId)
+
+    const guestIds = Array.from(new Set(input.guestIds))
+    const inWedding = await this.repo.countGuestsInWedding(guestIds, weddingId)
+    if (inWedding !== guestIds.length) {
+      throw new TRPCError({
+        code: 'FORBIDDEN',
+        message: 'You do not have permission to update some of these guests',
+      })
+    }
+
+    const updated =
+      input.action === 'add'
+        ? await this.repo.addToGuests(input.tagId, guestIds)
+        : await this.repo.removeFromGuests(input.tagId, guestIds)
+    return { updated }
   }
 
   /**

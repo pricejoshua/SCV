@@ -11,7 +11,9 @@ import { requirePermission } from '~/server/authz/permission-checker'
 // @ts-expect-error - Importing mock functions from mocked module
 import {
   GuestTagRepository,
+  mockAddToGuests,
   mockBelongsToWedding,
+  mockCountGuestsInWedding,
   mockCreate,
   mockDelete,
   mockExistsByName,
@@ -19,6 +21,7 @@ import {
   mockFindByWeddingId,
   mockGuestTag,
   mockGuestTagWithCount,
+  mockRemoveFromGuests,
   mockUpdate,
   resetMocks,
 } from '~/server/domains/guest-tag/guest-tag.repository'
@@ -32,6 +35,9 @@ const mockDeleteFn = mockDelete as jest.Mock
 const mockExistsByNameFn = mockExistsByName as jest.Mock
 const mockBelongsToWeddingFn = mockBelongsToWedding as jest.Mock
 const mockRequirePermission = requirePermission as jest.Mock
+const mockCountGuestsInWeddingFn = mockCountGuestsInWedding as jest.Mock
+const mockAddToGuestsFn = mockAddToGuests as jest.Mock
+const mockRemoveFromGuestsFn = mockRemoveFromGuests as jest.Mock
 
 describe('GuestTagService', () => {
   let guestTagService: GuestTagService
@@ -245,6 +251,67 @@ describe('GuestTagService', () => {
         name: 'Friends',
         color: '#10b981',
       })
+    })
+  })
+
+  describe('bulkAssign', () => {
+    it('adds the tag to every guest, deduping ids', async () => {
+      mockCountGuestsInWeddingFn.mockResolvedValue(2)
+      mockAddToGuestsFn.mockResolvedValue(2)
+
+      const result = await guestTagService.bulkAssign(actorContext, 'wedding-123', {
+        tagId: 'tag-123',
+        guestIds: [1, 2, 2],
+        action: 'add',
+      })
+
+      expect(result).toEqual({ updated: 2 })
+      expect(mockRequirePermission).toHaveBeenCalledWith(actorContext, { guest: ['update'] })
+      expect(mockBelongsToWeddingFn).toHaveBeenCalledWith('tag-123', 'wedding-123')
+      expect(mockCountGuestsInWeddingFn).toHaveBeenCalledWith([1, 2], 'wedding-123')
+      expect(mockAddToGuestsFn).toHaveBeenCalledWith('tag-123', [1, 2])
+      expect(mockRemoveFromGuestsFn).not.toHaveBeenCalled()
+    })
+
+    it('removes the tag from every guest', async () => {
+      mockCountGuestsInWeddingFn.mockResolvedValue(1)
+      mockRemoveFromGuestsFn.mockResolvedValue(1)
+
+      const result = await guestTagService.bulkAssign(actorContext, 'wedding-123', {
+        tagId: 'tag-123',
+        guestIds: [7],
+        action: 'remove',
+      })
+
+      expect(result).toEqual({ updated: 1 })
+      expect(mockRemoveFromGuestsFn).toHaveBeenCalledWith('tag-123', [7])
+      expect(mockAddToGuestsFn).not.toHaveBeenCalled()
+    })
+
+    it('rejects guests outside the wedding', async () => {
+      mockCountGuestsInWeddingFn.mockResolvedValue(1)
+
+      await expect(
+        guestTagService.bulkAssign(actorContext, 'wedding-123', {
+          tagId: 'tag-123',
+          guestIds: [1, 99],
+          action: 'add',
+        })
+      ).rejects.toThrow(TRPCError)
+      expect(mockAddToGuestsFn).not.toHaveBeenCalled()
+    })
+
+    it('rejects a tag from another wedding', async () => {
+      mockBelongsToWeddingFn.mockResolvedValue(false)
+
+      await expect(
+        guestTagService.bulkAssign(actorContext, 'wedding-123', {
+          tagId: 'tag-999',
+          guestIds: [1],
+          action: 'add',
+        })
+      ).rejects.toThrow(TRPCError)
+      expect(mockCountGuestsInWeddingFn).not.toHaveBeenCalled()
     })
   })
 })

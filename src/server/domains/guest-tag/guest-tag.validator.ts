@@ -38,3 +38,12 @@ export const updateGuestTagSchema = z.object({
  * Validation schema for guest tag ID
  */
 export const guestTagIdSchema = z.guid()
+
+/**
+ * Validation schema for adding/removing one tag on many guests
+ */
+export const bulkAssignGuestTagSchema = z.object({
+  tagId: z.guid(),
+  guestIds: z.array(z.number().int().positive()).min(1).max(2000),
+  action: z.enum(['add', 'remove']),
+})

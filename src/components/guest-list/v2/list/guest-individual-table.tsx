@@ -1,6 +1,8 @@
 'use client'
 
+import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react'
 import { memo, useCallback, useMemo, useState } from 'react'
+import { BulkActionBar } from '~/components/guest-list/v2/list/bulk-action-bar'
 import {
   type AddressStatus,
   addressStatus,
@@ -8,7 +10,17 @@ import {
   contactFilterCounts,
   guestMatches,
 } from '~/components/guest-list/v2/list/contact-audit'
+import {
+  EMPTY_GUEST_FILTERS,
+  type GuestListFilters,
+  type GuestSort,
+  type GuestSortKey,
+  guestMatchesFilters,
+  rsvpSummary,
+  sortGuestRows,
+} from '~/components/guest-list/v2/list/guest-filters'
 import { Badge } from '~/components/ui/badge'
+import { Checkbox } from '~/components/ui/checkbox'
 import type { HouseholdWithGuests } from '~/server/application/dashboard/dashboard.types'
 
 type TagMap = Map<string, { id: string; name: string; color?: string | null }>
@@ -20,7 +32,22 @@ type GuestIndividualTableProps = {
   selectedHouseholdId?: string
   allTags?: Array<{ id: string; name: string; color?: string | null }>
   showContactFilters?: boolean
+  /** Toolbar filters, applied per person (cards keep whole households) */
+  filters?: GuestListFilters
+  onBulkTag?: (guestIds: number[], tagId: string, action: 'add' | 'remove') => Promise<boolean>
+  onBulkMarkSent?: (householdIds: string[]) => void
+  invitationSentHouseholdIds?: Set<string>
 }
+
+const columns: Array<{ key: GuestSortKey; label: string }> = [
+  { key: 'name', label: 'Person' },
+  { key: 'household', label: 'Household' },
+  { key: 'email', label: 'Email' },
+  { key: 'phone', label: 'Phone' },
+  { key: 'tags', label: 'Tags' },
+  { key: 'rsvp', label: 'RSVP' },
+  { key: 'address', label: 'Mailing Address' },
+]
 
 const thClass =
   'px-4 py-3 text-left font-mono text-[0.58rem] text-foreground/55 uppercase tracking-widest'
@@ -32,21 +59,67 @@ export const GuestIndividualTable = memo(function GuestIndividualTable({
   selectedHouseholdId,
   allTags = [],
   showContactFilters = false,
+  filters = EMPTY_GUEST_FILTERS,
+  onBulkTag,
+  onBulkMarkSent,
+  invitationSentHouseholdIds,
 }: Readonly<GuestIndividualTableProps>) {
   const tagMap: TagMap = useMemo(() => new Map(allTags.map((t) => [t.id, t])), [allTags])
+  const tagNames = useMemo(() => new Map(allTags.map((t) => [t.id, t.name])), [allTags])
+  const [sort, setSort] = useState<GuestSort | null>(null)
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set())
   const [contactFilter, setContactFilter] = useState<ContactFilter>('all')
   const activeFilter: ContactFilter = showContactFilters ? contactFilter : 'all'
   const counts = useMemo(() => contactFilterCounts(households), [households])
 
   const rows = useMemo(
     () =>
-      households.flatMap((household) =>
-        household.guests
-          .filter((guest) => guestMatches(activeFilter, guest, household))
-          .map((guest) => ({ guest, household }))
+      sortGuestRows(
+        households.flatMap((household) =>
+          household.guests
+            .filter(
+              (guest) =>
+                guestMatches(activeFilter, guest, household) &&
+                guestMatchesFilters(filters, guest, household)
+            )
+            .map((guest) => ({ guest, household }))
+        ),
+        sort,
+        householdNumberMap,
+        tagNames
       ),
-    [households, activeFilter]
+    [households, activeFilter, filters, sort, householdNumberMap, tagNames]
   )
+
+  // Selection only ever covers rows on screen, so a filter change can't act on hidden guests
+  const selectedRows = useMemo(
+    () => rows.filter((row) => selectedIds.has(row.guest.id)),
+    [rows, selectedIds]
+  )
+  const allSelected = rows.length > 0 && selectedRows.length === rows.length
+  const someSelected = selectedRows.length > 0 && !allSelected
+  const selectable = onBulkTag !== undefined
+
+  const toggleAll = useCallback(() => {
+    setSelectedIds(allSelected ? new Set() : new Set(rows.map((row) => row.guest.id)))
+  }, [allSelected, rows])
+
+  const toggleOne = useCallback((guestId: number) => {
+    setSelectedIds((previous) => {
+      const next = new Set(previous)
+      if (next.has(guestId)) next.delete(guestId)
+      else next.add(guestId)
+      return next
+    })
+  }, [])
+
+  const cycleSort = useCallback((key: GuestSortKey) => {
+    setSort((previous) => {
+      if (previous?.key !== key) return { key, direction: 'ascending' }
+      if (previous.direction === 'ascending') return { key, direction: 'descending' }
+      return null
+    })
+  }, [])
   const totalGuests = useMemo(
     () => households.reduce((n, h) => n + h.guests.length, 0),
     [households]
@@ -106,22 +179,65 @@ export const GuestIndividualTable = memo(function GuestIndividualTable({
           ) : null}
         </div>
       ) : null}
+      {selectable && selectedRows.length > 0 ? (
+        <BulkActionBar
+          selectedRows={selectedRows}
+          allTags={allTags}
+          onBulkTag={onBulkTag}
+          onBulkMarkSent={onBulkMarkSent}
+          invitationSentHouseholdIds={invitationSentHouseholdIds}
+          onClear={() => setSelectedIds(new Set())}
+        />
+      ) : null}
       {rows.length === 0 ? (
         <p className='rounded-md border border-border px-4 py-6 text-center text-muted-foreground text-sm'>
-          Nobody is missing this info.
+          {activeFilter !== 'all'
+            ? 'Nobody is missing this info.'
+            : 'No guests match these filters.'}
         </p>
       ) : (
         <div className='overflow-x-auto rounded-md border border-border'>
           <table className='w-full text-sm'>
             <thead>
               <tr className='border-border border-b bg-muted/40'>
-                <th className={thClass}>Person</th>
-                <th className={thClass}>Household</th>
-                <th className={thClass}>Email</th>
-                <th className={thClass}>Phone</th>
-                <th className={thClass}>Tags</th>
-                <th className={thClass}>RSVP</th>
-                <th className={thClass}>Mailing Address</th>
+                {selectable ? (
+                  <th className='w-10 py-3 pl-4'>
+                    <Checkbox
+                      aria-label='Select all shown guests'
+                      checked={allSelected ? true : someSelected ? 'indeterminate' : false}
+                      onCheckedChange={toggleAll}
+                    />
+                  </th>
+                ) : null}
+                {columns.map((column) => {
+                  const active = sort?.key === column.key
+                  const Icon = !active
+                    ? ArrowUpDown
+                    : sort.direction === 'ascending'
+                      ? ArrowUp
+                      : ArrowDown
+                  return (
+                    <th
+                      key={column.key}
+                      className={thClass}
+                      aria-sort={active ? sort.direction : 'none'}
+                    >
+                      <button
+                        type='button'
+                        onClick={() => cycleSort(column.key)}
+                        className={`inline-flex items-center gap-1 uppercase tracking-widest hover:text-foreground ${
+                          active ? 'text-foreground' : ''
+                        }`}
+                      >
+                        {column.label}
+                        <Icon
+                          className={`h-3 w-3 ${active ? '' : 'opacity-40'}`}
+                          aria-hidden='true'
+                        />
+                      </button>
+                    </th>
+                  )
+                })}
               </tr>
             </thead>
             <tbody>
@@ -134,6 +250,8 @@ export const GuestIndividualTable = memo(function GuestIndividualTable({
                   isSelected={selectedHouseholdId === household.id}
                   onSelectHousehold={onSelectHousehold}
                   tagMap={tagMap}
+                  isChecked={selectable ? selectedIds.has(guest.id) : undefined}
+                  onToggleChecked={toggleOne}
                 />
               ))}
             </tbody>
@@ -161,6 +279,9 @@ type GuestTableRowProps = {
   isSelected: boolean
   onSelectHousehold: (household: HouseholdWithGuests) => void
   tagMap: TagMap
+  /** undefined hides the checkbox */
+  isChecked?: boolean
+  onToggleChecked: (guestId: number) => void
 }
 
 const GuestTableRow = memo(function GuestTableRow({
@@ -170,6 +291,8 @@ const GuestTableRow = memo(function GuestTableRow({
   isSelected,
   onSelectHousehold,
   tagMap,
+  isChecked,
+  onToggleChecked,
 }: Readonly<GuestTableRowProps>) {
   const guestTags = (guest.guestTags ?? [])
     .map((gt) => tagMap.get(gt.tagId))
@@ -181,21 +304,25 @@ const GuestTableRow = memo(function GuestTableRow({
 
   const guestName = `${guest.firstName} ${guest.lastName}`.trim()
   const address = addressLabel[addressStatus(household)]
-  const rsvpSummary = guest.invitations.some((invitation) => invitation.rsvp === 'Attending')
-    ? 'Attending'
-    : guest.invitations.some((invitation) => invitation.rsvp === 'Declined')
-      ? 'Declined'
-      : guest.invitations.some((invitation) => invitation.rsvp === 'Invited')
-        ? 'Invited'
-        : 'Not Invited'
+  const rsvp = rsvpSummary(guest)
 
   return (
     <tr
       onClick={handleClick}
       className={`cursor-pointer border-border border-b transition-colors last:border-0 hover:bg-muted/30 ${
-        isSelected ? 'bg-primary/5' : ''
+        isSelected || isChecked ? 'bg-primary/5' : ''
       }`}
     >
+      {isChecked !== undefined ? (
+        <td className='w-10 py-3 pl-4'>
+          <Checkbox
+            aria-label={`Select ${guestName}`}
+            checked={isChecked}
+            onClick={(e) => e.stopPropagation()}
+            onCheckedChange={() => onToggleChecked(guest.id)}
+          />
+        </td>
+      ) : null}
       <td className='px-4 py-3 font-medium text-foreground'>{guestName}</td>
       <td className='px-4 py-3'>
         <span className='font-mono text-foreground/60 text-xs'>#{householdNumber}</span>
@@ -224,7 +351,7 @@ const GuestTableRow = memo(function GuestTableRow({
         )}
       </td>
       <td className='px-4 py-3'>
-        <Badge variant='outline'>{rsvpSummary}</Badge>
+        <Badge variant='outline'>{rsvp}</Badge>
       </td>
       <td className='px-4 py-3'>
         <span className={address.className}>{address.text}</span>

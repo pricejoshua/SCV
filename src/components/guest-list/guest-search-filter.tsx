@@ -1,8 +1,14 @@
-import { type Dispatch, type SetStateAction, useEffect, useMemo, useState } from 'react'
+import { type Dispatch, type SetStateAction, useMemo, useState } from 'react'
 import { FaMagnifyingGlass } from 'react-icons/fa6'
 import { IoIosArrowDown, IoMdCheckmark } from 'react-icons/io'
 import { sharedStyles } from '~/app/utils/shared-styles'
 import type { Event } from '~/app/utils/shared-types'
+import {
+  EMPTY_GUEST_FILTERS,
+  type GuestListFilters,
+  hasActiveGuestFilters,
+  type TagFilter,
+} from '~/components/guest-list/v2/list/guest-filters'
 import { useOuterClick } from '~/components/hooks'
 import { Button } from '~/components/ui/button'
 import { Input } from '~/components/ui/input'
@@ -16,24 +22,27 @@ type TSelectedRsvpFilter = {
 
 type GuestSearchFilterProps = {
   households: HouseholdWithGuests[]
-  setFilteredHouseholds: Dispatch<SetStateAction<HouseholdWithGuests[]>>
+  filters: GuestListFilters
+  onFiltersChange: Dispatch<SetStateAction<GuestListFilters>>
   events: Event[]
   selectedEventId: string
 }
 
+const sameTagFilter = (a: TagFilter | null, b: TagFilter) =>
+  a !== null &&
+  a.kind === b.kind &&
+  (a.kind === 'untagged' || (b.kind !== 'untagged' && a.tagId === b.tagId))
+
 export default function GuestSearchFilter({
   households,
-  setFilteredHouseholds,
+  filters,
+  onFiltersChange,
   events,
   selectedEventId,
 }: GuestSearchFilterProps) {
-  const [searchInput, setSearchInput] = useState('')
   const [showInvitationDropdown, setShowInvitationDropdown] = useState(false)
-  const [selectedRsvpFilter, setSelectedRsvpFilter] = useState<TSelectedRsvpFilter | null>(null)
   const [showTagDropdown, setShowTagDropdown] = useState(false)
-  const [selectedTagFilter, setSelectedTagFilter] = useState<string | null>(null)
   const [showCountryDropdown, setShowCountryDropdown] = useState(false)
-  const [selectedCountryFilter, setSelectedCountryFilter] = useState<string | null>(null)
 
   const invitationFilterRef = useOuterClick(() => setShowInvitationDropdown(false))
   const tagFilterRef = useOuterClick(() => setShowTagDropdown(false))
@@ -49,94 +58,47 @@ export default function GuestSearchFilter({
     return Array.from(countrySet).sort()
   }, [households])
 
-  useEffect(() => {
-    void selectedEventId
-    // Reset filters when event context changes so state never carries hidden stale constraints.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setSelectedRsvpFilter(null)
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setSelectedTagFilter(null)
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setSelectedCountryFilter(null)
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setFilteredHouseholds(households)
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setSearchInput('')
-  }, [selectedEventId, households, setFilteredHouseholds])
-
   const eventsToMap =
     selectedEventId === 'all' ? events : [events.find((event) => event.id === selectedEventId)]
 
-  const filterHouseholds = (
-    searchText: string,
-    rsvpFilter: TSelectedRsvpFilter | null,
-    tagFilter: string | null,
-    countryFilter: string | null
-  ) => {
-    const normalizedSearch = searchText.toLowerCase()
-    setFilteredHouseholds(() =>
-      households.filter((household) => {
-        if (countryFilter && household.country !== countryFilter) return false
+  const patch = (next: Partial<GuestListFilters>) =>
+    onFiltersChange((previous) => ({ ...previous, ...next }))
 
-        if (
-          tagFilter &&
-          !household.guests.some((g) => g.guestTags?.some((t) => t.tagId === tagFilter))
-        ) {
-          return false
-        }
+  const selectedRsvpFilter = filters.rsvp
+  const selectedTagFilter = filters.tag
+  const selectedCountryFilter = filters.country
+  const searchInput = filters.search
 
-        return household.guests.some((guest) => {
-          const fullName = `${guest.firstName} ${guest.lastName}`.toLowerCase()
-          const matchesName =
-            guest.firstName.toLowerCase().includes(normalizedSearch) ||
-            guest.lastName.toLowerCase().includes(normalizedSearch) ||
-            fullName.includes(normalizedSearch)
-          return rsvpFilter
-            ? matchesName &&
-                guest.invitations?.some(
-                  (inv) => inv.eventId === rsvpFilter?.eventId && inv.rsvp === rsvpFilter?.rsvpValue
-                )
-            : matchesName
-        })
-      })
-    )
-  }
+  const filterHouseholdsBySearch = (search: string) => patch({ search })
 
-  const filterHouseholdsBySearch = (searchText: string) => {
-    setSearchInput(searchText)
-    filterHouseholds(searchText, selectedRsvpFilter, selectedTagFilter, selectedCountryFilter)
-  }
-
-  const filterHouseholdsByInvitation = ({ eventId, rsvpValue }: TSelectedRsvpFilter) => {
+  const filterHouseholdsByInvitation = (rsvp: TSelectedRsvpFilter) => {
     setShowInvitationDropdown(false)
-    setSelectedRsvpFilter({ eventId, rsvpValue })
-    filterHouseholds(searchInput, { eventId, rsvpValue }, selectedTagFilter, selectedCountryFilter)
+    patch({ rsvp })
   }
 
-  const filterHouseholdsByTag = (tagId: string) => {
+  const filterHouseholdsByTag = (tag: TagFilter) => {
     setShowTagDropdown(false)
-    setSelectedTagFilter(tagId)
-    filterHouseholds(searchInput, selectedRsvpFilter, tagId, selectedCountryFilter)
+    patch({ tag })
   }
 
   const filterHouseholdsByCountry = (country: string) => {
     setShowCountryDropdown(false)
-    setSelectedCountryFilter(country)
-    filterHouseholds(searchInput, selectedRsvpFilter, selectedTagFilter, country)
+    patch({ country })
   }
 
-  const hasActiveFilters =
-    !!selectedRsvpFilter || !!selectedTagFilter || !!selectedCountryFilter || !!searchInput
+  const hasActiveFilters = hasActiveGuestFilters(filters)
 
-  const clearAllFilters = () => {
-    setFilteredHouseholds(households)
-    setSearchInput('')
-    setSelectedRsvpFilter(null)
-    setSelectedTagFilter(null)
-    setSelectedCountryFilter(null)
-  }
+  const clearAllFilters = () => onFiltersChange(EMPTY_GUEST_FILTERS)
 
-  const selectedTagName = allTags.find((t) => t.id === selectedTagFilter)?.name
+  const tagName = (tagId: string) => allTags.find((t) => t.id === tagId)?.name ?? tagId
+  const selectedTagLabel =
+    selectedTagFilter === null
+      ? null
+      : selectedTagFilter.kind === 'untagged'
+        ? 'No tags'
+        : selectedTagFilter.kind === 'has'
+          ? tagName(selectedTagFilter.tagId)
+          : `Not ${tagName(selectedTagFilter.tagId)}`
   const selectedEventName =
     selectedRsvpFilter === null
       ? null
@@ -197,7 +159,6 @@ export default function GuestSearchFilter({
                             rsvpValue={rsvp}
                             eventId={event.id}
                             filterHouseholdsByInvitation={filterHouseholdsByInvitation}
-                            setSelectedRsvpFilter={setSelectedRsvpFilter}
                             isSelected={
                               event.id === selectedRsvpFilter?.eventId &&
                               rsvp === selectedRsvpFilter?.rsvpValue
@@ -217,32 +178,39 @@ export default function GuestSearchFilter({
             <Button
               variant='outline'
               onClick={() => setShowTagDropdown((prev) => !prev)}
-              className='w-40 justify-between font-sans text-sm normal-case tracking-normal'
+              className='w-44 justify-between font-sans text-sm normal-case tracking-normal'
             >
-              {selectedTagFilter === null ? (
+              {selectedTagLabel === null ? (
                 <span>Guest Tag</span>
               ) : (
-                <span className='truncate'>{selectedTagName ?? selectedTagFilter}</span>
+                <span className='truncate'>{selectedTagLabel}</span>
               )}
               <IoIosArrowDown size={16} />
             </Button>
             {showTagDropdown && (
-              <div className='absolute top-full left-0 z-10 mt-1 max-h-64 w-40 overflow-auto rounded-md border bg-popover p-1 shadow-md'>
+              <div className='absolute top-full left-0 z-10 mt-1 max-h-80 w-56 overflow-auto rounded-md border bg-popover p-1 shadow-md'>
+                <TagOption
+                  label='No tags'
+                  isSelected={sameTagFilter(selectedTagFilter, { kind: 'untagged' })}
+                  onClick={() => filterHouseholdsByTag({ kind: 'untagged' })}
+                />
                 {allTags.length === 0 ? (
                   <p className='px-2 py-1.5 text-muted-foreground text-sm'>No tags found</p>
                 ) : (
-                  allTags.map((tag) => (
-                    <button
-                      key={tag.id}
-                      type='button'
-                      className='flex w-full cursor-pointer items-center justify-between rounded-sm p-2 text-sm transition-colors hover:bg-accent'
-                      onClick={() => filterHouseholdsByTag(tag.id)}
-                    >
-                      <span>{tag.name}</span>
-                      {selectedTagFilter === tag.id && (
-                        <IoMdCheckmark size={16} className='text-primary' />
-                      )}
-                    </button>
+                  (['has', 'lacks'] as const).map((kind) => (
+                    <div key={kind} className='mt-1 border-t pt-1'>
+                      <h5 className='px-2 py-1 font-medium text-muted-foreground text-xs uppercase'>
+                        {kind === 'has' ? 'Has tag' : "Doesn't have tag"}
+                      </h5>
+                      {allTags.map((tag) => (
+                        <TagOption
+                          key={tag.id}
+                          label={tag.name}
+                          isSelected={sameTagFilter(selectedTagFilter, { kind, tagId: tag.id })}
+                          onClick={() => filterHouseholdsByTag({ kind, tagId: tag.id })}
+                        />
+                      ))}
+                    </div>
                   ))
                 )}
               </div>
@@ -315,10 +283,7 @@ export default function GuestSearchFilter({
             <button
               type='button'
               className='rounded-full border border-border bg-muted px-2.5 py-1 text-xs'
-              onClick={() => {
-                setSelectedRsvpFilter(null)
-                filterHouseholds(searchInput, null, selectedTagFilter, selectedCountryFilter)
-              }}
+              onClick={() => patch({ rsvp: null })}
             >
               RSVP: {selectedRsvpFilter.rsvpValue}
               {selectedEventName ? ` (${selectedEventName})` : ''} ×
@@ -328,22 +293,16 @@ export default function GuestSearchFilter({
             <button
               type='button'
               className='rounded-full border border-border bg-muted px-2.5 py-1 text-xs'
-              onClick={() => {
-                setSelectedTagFilter(null)
-                filterHouseholds(searchInput, selectedRsvpFilter, null, selectedCountryFilter)
-              }}
+              onClick={() => patch({ tag: null })}
             >
-              Tag: {selectedTagName ?? selectedTagFilter} ×
+              Tag: {selectedTagLabel} ×
             </button>
           ) : null}
           {selectedCountryFilter ? (
             <button
               type='button'
               className='rounded-full border border-border bg-muted px-2.5 py-1 text-xs'
-              onClick={() => {
-                setSelectedCountryFilter(null)
-                filterHouseholds(searchInput, selectedRsvpFilter, selectedTagFilter, null)
-              }}
+              onClick={() => patch({ country: null })}
             >
               Country: {selectedCountryFilter} ×
             </button>
@@ -357,7 +316,6 @@ export default function GuestSearchFilter({
 type InvitationOptionProps = {
   rsvpValue: string
   eventId: string
-  setSelectedRsvpFilter: Dispatch<SetStateAction<TSelectedRsvpFilter | null>>
   filterHouseholdsByInvitation: (filter: TSelectedRsvpFilter) => void
   isSelected: boolean
 }
@@ -365,20 +323,14 @@ type InvitationOptionProps = {
 const InvitationOption = ({
   rsvpValue,
   eventId,
-  setSelectedRsvpFilter,
   filterHouseholdsByInvitation,
   isSelected,
 }: InvitationOptionProps) => {
-  const handleChangeOption = () => {
-    setSelectedRsvpFilter({ eventId, rsvpValue })
-    filterHouseholdsByInvitation({ eventId, rsvpValue })
-  }
-
   return (
     <button
       type='button'
       className='flex w-full cursor-pointer items-center justify-between rounded-sm p-2 text-sm transition-colors hover:bg-accent'
-      onClick={handleChangeOption}
+      onClick={() => filterHouseholdsByInvitation({ eventId, rsvpValue })}
     >
       <div className='flex items-center gap-1.5'>
         <span className={`h-1.5 w-1.5 rounded-full ${sharedStyles.getRSVPcolor(rsvpValue)}`} />
@@ -388,3 +340,18 @@ const InvitationOption = ({
     </button>
   )
 }
+
+const TagOption = ({
+  label,
+  isSelected,
+  onClick,
+}: Readonly<{ label: string; isSelected: boolean; onClick: () => void }>) => (
+  <button
+    type='button'
+    className='flex w-full cursor-pointer items-center justify-between rounded-sm p-2 text-sm transition-colors hover:bg-accent'
+    onClick={onClick}
+  >
+    <span>{label}</span>
+    {isSelected && <IoMdCheckmark size={16} className='text-primary' />}
+  </button>
+)

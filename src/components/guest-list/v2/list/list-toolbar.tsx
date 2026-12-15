@@ -23,6 +23,8 @@ type ListToolbarProps = {
   onWorkflowModeChange?: (mode: WorkflowMode) => void
   sortStateLabel?: string
   activeSort?: ActiveSort
+  /** Table views sort by column header instead */
+  showSortButtons?: boolean
 }
 
 function SortIcon({ active, direction }: { active: boolean; direction?: SortDirection }) {
@@ -42,6 +44,7 @@ export function ListToolbar({
   onWorkflowModeChange,
   sortStateLabel,
   activeSort,
+  showSortButtons = true,
 }: Readonly<ListToolbarProps>) {
   const isFiltered =
     totalUnfilteredHouseholds !== undefined && totalUnfilteredHouseholds > totalHouseholds
@@ -69,26 +72,33 @@ export function ListToolbar({
             onWorkflowModeChange={onWorkflowModeChange}
           />
         ) : null}
-        <Button
-          type='button'
-          variant={activeSort?.field === 'name' ? 'default' : 'outline'}
-          size='sm'
-          onClick={onSortByName}
-          className='font-sans text-sm normal-case tracking-normal'
-        >
-          <SortIcon active={activeSort?.field === 'name'} direction={activeSort?.direction} />
-          Sort by Name
-        </Button>
-        <Button
-          type='button'
-          variant={activeSort?.field === 'partySize' ? 'default' : 'outline'}
-          size='sm'
-          onClick={onSortByPartySize}
-          className='font-sans text-sm normal-case tracking-normal'
-        >
-          <SortIcon active={activeSort?.field === 'partySize'} direction={activeSort?.direction} />
-          Sort by Party Size
-        </Button>
+        {showSortButtons ? (
+          <>
+            <Button
+              type='button'
+              variant={activeSort?.field === 'name' ? 'default' : 'outline'}
+              size='sm'
+              onClick={onSortByName}
+              className='font-sans text-sm normal-case tracking-normal'
+            >
+              <SortIcon active={activeSort?.field === 'name'} direction={activeSort?.direction} />
+              Sort by Name
+            </Button>
+            <Button
+              type='button'
+              variant={activeSort?.field === 'partySize' ? 'default' : 'outline'}
+              size='sm'
+              onClick={onSortByPartySize}
+              className='font-sans text-sm normal-case tracking-normal'
+            >
+              <SortIcon
+                active={activeSort?.field === 'partySize'}
+                direction={activeSort?.direction}
+              />
+              Sort by Party Size
+            </Button>
+          </>
+        ) : null}
         {onViewModeChange && workflowMode === 'households' && (
           <ViewModeToggle viewMode={viewMode} onViewModeChange={onViewModeChange} />
         )}

@@ -17,6 +17,7 @@ export { GuestTagRepository } from '~/server/domains/guest-tag/guest-tag.reposit
 export { GuestTagService } from '~/server/domains/guest-tag/guest-tag.service'
 // Export types
 export type {
+  BulkAssignGuestTagInput,
   CreateGuestTagInput,
   GuestTag,
   GuestTagWithGuestCount,
@@ -24,6 +25,7 @@ export type {
 } from '~/server/domains/guest-tag/guest-tag.types'
 // Export validators
 export {
+  bulkAssignGuestTagSchema,
   createGuestTagSchema,
   guestTagIdSchema,
   updateGuestTagSchema,
