@@ -29,6 +29,8 @@ type RsvpFormState = {
   plusOneNames: Record<number, PlusOneName>
   /** Guests a "Plus One"-tagged host is bringing, keyed by the host's guest id */
   newPlusOnes: Record<number, PlusOneName>
+  /** Kids a "Can Bring Kids" household is bringing; empty when none */
+  newKids: PlusOneName[]
   weddingData: Partial<RsvpPageData>
   /**
    * True when the guest was identified from their save-the-date invite cookie,
@@ -45,6 +47,7 @@ const INITIAL_STATE: RsvpFormState = {
   answersToQuestions: [],
   plusOneNames: {},
   newPlusOnes: {},
+  newKids: [],
   weddingData: {
     groomFirstName: '',
     groomLastName: '',

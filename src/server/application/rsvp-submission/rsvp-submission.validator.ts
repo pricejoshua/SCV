@@ -5,6 +5,7 @@
  */
 
 import { z } from 'zod'
+import { MAX_KIDS_PER_RSVP } from '~/lib/guests/kids'
 
 /**
  * Schema for RSVP response (guest/event combination)
@@ -52,6 +53,8 @@ export const submitRsvpSchema = z
     plusOneNames: z.array(plusOneNameSchema).max(20).optional().default([]),
     // guestId here is the "Plus One"-tagged host bringing this new guest
     newPlusOnes: z.array(plusOneNameSchema).max(20).optional().default([]),
+    // guestId here is the "Can Bring Kids"-tagged parent; one entry per child
+    newKids: z.array(plusOneNameSchema).max(MAX_KIDS_PER_RSVP).optional().default([]),
   })
   .superRefine((data, ctx) => {
     const rsvpKeys = new Set<string>()

@@ -533,4 +533,73 @@ describe('RsvpSubmissionService', () => {
       expect(txGuestCreate).not.toHaveBeenCalled()
     })
   })
+  describe('kids from a Can Bring Kids parent', () => {
+    const txGuestCreate = jest.fn().mockResolvedValue({})
+    const guestFindMany = jest.fn()
+    const kidsTag = [{ guestTag: { name: 'Can Bring Kids' } }]
+
+    beforeEach(() => {
+      txGuestCreate.mockClear()
+      mockDb.$transaction.mockImplementation(async (fn: (tx: unknown) => unknown) =>
+        fn({
+          __tx: true,
+          guest: {
+            findMany: jest.fn().mockResolvedValue([
+              {
+                id: 1,
+                weddingId: 'wedding-123',
+                householdId: 'h-1',
+                invitations: [
+                  { eventId: 'event-123', rsvp: 'Attending' },
+                  { eventId: 'event-456', rsvp: 'Not Invited' },
+                ],
+              },
+            ]),
+            create: txGuestCreate,
+          },
+        })
+      )
+      Object.assign(mockDb, { guest: { findMany: guestFindMany } })
+    })
+
+    const submission = {
+      subUrl: 'ash-and-jamie',
+      rsvpResponses: [{ eventId: 'event-123', guestId: 1, rsvp: 'Attending' }],
+      answersToQuestions: [],
+      newKids: [
+        { guestId: 1, firstName: 'Ada', lastName: 'Lee' },
+        { guestId: 1, firstName: 'Bo', lastName: 'Lee' },
+      ],
+    }
+
+    it('adds each kid as a child tag-along invited like the parent', async () => {
+      guestFindMany.mockResolvedValue([
+        { id: 1, householdId: 'h-1', isTagAlong: false, guestTagAssignments: kidsTag },
+      ])
+
+      await expect(service.submitPublicRsvp(submission)).resolves.toEqual({ success: true })
+      expect(txGuestCreate).toHaveBeenCalledTimes(2)
+      const created = txGuestCreate.mock.calls[1][0].data
+      expect(created).toMatchObject({
+        householdId: 'h-1',
+        firstName: 'Bo',
+        isTagAlong: true,
+        ageGroup: 'CHILD',
+      })
+      expect(created.invitations.create).toEqual([
+        expect.objectContaining({ eventId: 'event-123', rsvp: 'Attending' }),
+      ])
+    })
+
+    it('rejects kids for a guest without the tag', async () => {
+      guestFindMany.mockResolvedValue([
+        { id: 1, householdId: 'h-1', isTagAlong: false, guestTagAssignments: [] },
+      ])
+
+      await expect(service.submitPublicRsvp(submission)).rejects.toMatchObject({
+        code: 'FORBIDDEN',
+      })
+      expect(txGuestCreate).not.toHaveBeenCalled()
+    })
+  })
 })

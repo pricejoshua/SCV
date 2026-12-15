@@ -299,4 +299,52 @@ describe('EventRepository - estimatedAttendance', () => {
       expect(await estimate(hosts, false)).toBe(5)
     })
   })
+  describe('Can Bring Kids tag', () => {
+    const kidsTag = [{ guestTag: { name: 'Can Bring Kids' } }]
+    const parentA = { id: 1, isTagAlong: false, guestTagAssignments: kidsTag }
+    const parentB = { id: 2, isTagAlong: false, guestTagAssignments: kidsTag }
+
+    function parentInvitation(
+      id: number,
+      rsvp: string,
+      extraGuests: Array<Record<string, unknown>> = []
+    ) {
+      return {
+        rsvp,
+        guest: {
+          id,
+          isTagAlong: false,
+          household: { likelihoodOfAttending: 5, guests: [parentA, parentB, ...extraGuests] },
+        },
+      }
+    }
+
+    async function estimate(invitations: unknown[], allowTagAlongs = true) {
+      mockEventFindManyFn.mockResolvedValue([
+        makeEvent({ invitations: invitations as never, allowTagAlongs }),
+      ])
+      const [firstResult] = await repo.findByWeddingIdWithStats('wedding-1')
+      return expectFirstResult(firstResult).estimatedAttendance
+    }
+
+    it('adds expected kids once per pending household', async () => {
+      // 2 parents at 0.95, plus 0.95 * 1 kid on parent 1 = 2.85 -> 3
+      expect(await estimate([parentInvitation(1, 'Invited'), parentInvitation(2, 'Invited')])).toBe(
+        3
+      )
+    })
+
+    it('adds nothing once the parent has RSVPd or kids are listed', async () => {
+      expect(
+        await estimate([parentInvitation(1, 'Attending'), parentInvitation(2, 'Attending')])
+      ).toBe(2)
+      const kid = { id: 3, isTagAlong: true, ageGroup: 'CHILD', guestTagAssignments: [] }
+      expect(
+        await estimate([
+          parentInvitation(1, 'Invited', [kid]),
+          parentInvitation(2, 'Invited', [kid]),
+        ])
+      ).toBe(2)
+    })
+  })
 })

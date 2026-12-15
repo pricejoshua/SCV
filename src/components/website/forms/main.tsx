@@ -17,6 +17,7 @@ import { SubmitBusyMessage } from '~/components/website/forms/submit-busy-messag
 import RsvpConfirmation from '~/components/website/rsvp-confirmation'
 import { ANALYTICS_ACTIONS, ANALYTICS_SCOPES, buildEventName } from '~/lib/analytics/events'
 import { track } from '~/lib/analytics/track'
+import { kidsHostId } from '~/lib/guests/kids'
 import { api } from '~/trpc/react'
 
 const RSVP_SUBMISSION_EVENT = buildEventName({
@@ -227,6 +228,19 @@ export default function MainRsvpForm({
               )
             )
 
+          // Kids hang off one tagged parent who's coming to something.
+          const kidsParentId = kidsHostId(
+            (rsvpFormData.selectedHousehold?.guests ?? []).filter((guest) =>
+              rsvpFormData.rsvpResponses.some(
+                (response) => response.guestId === guest.id && response.rsvp === 'Attending'
+              )
+            )
+          )
+          const newKids =
+            kidsParentId === undefined
+              ? []
+              : (rsvpFormData.newKids ?? []).map((name) => ({ guestId: kidsParentId, ...name }))
+
           submitRsvpForm.mutate({
             subUrl,
             ...(token ? { token } : {}),
@@ -234,6 +248,7 @@ export default function MainRsvpForm({
             answersToQuestions: rsvpFormData.answersToQuestions,
             ...(plusOneNames.length > 0 ? { plusOneNames } : {}),
             ...(newPlusOnes.length > 0 ? { newPlusOnes } : {}),
+            ...(newKids.length > 0 ? { newKids } : {}),
           })
         }}
       >

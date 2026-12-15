@@ -67,7 +67,14 @@
     "plusOneNamePrompt": "¿A quién traes?",
     "plusOneFirstName": "Nombre del invitado",
     "plusOneLastName": "Apellido del invitado",
-    "bringingGuest": "¿Traes a un acompañante?"
+    "bringingGuest": "¿Traes a un acompañante?",
+    "bringingKids": "¿Traes a tus hijos?",
+    "bringingMoreKids": "¿Traes a algún otro niño?",
+    "kidFirstName": "Nombre del niño",
+    "kidLastName": "Apellido del niño",
+    "addKid": "Agregar otro niño",
+    "removeKid": "Quitar",
+    "kids": "Niños"
   },
   "questions": {
     "other": "Otra opción",

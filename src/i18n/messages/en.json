@@ -67,7 +67,14 @@
     "plusOneNamePrompt": "Who are you bringing?",
     "plusOneFirstName": "Guest's first name",
     "plusOneLastName": "Guest's last name",
-    "bringingGuest": "Bringing a guest?"
+    "bringingGuest": "Bringing a guest?",
+    "bringingKids": "Bringing kids?",
+    "bringingMoreKids": "Bringing any other kids?",
+    "kidFirstName": "Child's first name",
+    "kidLastName": "Child's last name",
+    "addKid": "Add another child",
+    "removeKid": "Remove",
+    "kids": "Kids"
   },
   "questions": {
     "other": "Other",

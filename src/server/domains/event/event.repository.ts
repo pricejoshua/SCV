@@ -9,10 +9,12 @@ import type { PrismaClient } from '@prisma/client'
 
 import {
   DEFAULT_LIKELIHOOD_WEIGHT,
+  EXPECTED_KIDS_PER_HOUSEHOLD,
   LIKELIHOOD_WEIGHTS,
   PLUS_ONE_USE_RATE,
   RSVP_STATUS,
 } from '~/lib/constants'
+import { isKidTagAlong, kidsHostId } from '~/lib/guests/kids'
 import { plusOneEligibleHostIds } from '~/lib/guests/plus-one'
 import type { Event, EventWithQuestions, EventWithStats } from '~/server/domains/event/event.types'
 
@@ -112,11 +114,13 @@ export class EventRepository {
                 household: {
                   select: {
                     likelihoodOfAttending: true,
-                    // To spot "Plus One"-tagged guests whose +1 isn't named yet
+                    // To spot "Plus One"-tagged guests whose +1 isn't named yet,
+                    // and "Can Bring Kids" households with no kids listed yet
                     guests: {
                       select: {
                         id: true,
                         isTagAlong: true,
+                        ageGroup: true,
                         guestTagAssignments: { select: { guestTag: { select: { name: true } } } },
                       },
                     },
@@ -149,6 +153,9 @@ export class EventRepository {
       // A "Plus One"-tagged guest with an unused slot adds PLUS_ONE_USE_RATE of a
       // guest on top of their own chance of coming (once named, the +1 is a
       // tag-along with their own invitation and counts like anyone else).
+      // A "Can Bring Kids" household with no kids listed yet adds
+      // EXPECTED_KIDS_PER_HOUSEHOLD, once per household, on its tagged parent,
+      // until that parent RSVPs.
       const estimatedAttendance = Math.round(
         countedInvitations
           .filter((inv) => inv.rsvp !== RSVP_STATUS.NOT_INVITED)
@@ -164,7 +171,22 @@ export class EventRepository {
             const hasOpenPlusOne =
               event.allowTagAlongs &&
               plusOneEligibleHostIds(inv.guest.household.guests ?? []).includes(inv.guest.id)
-            return sum + weight * (hasOpenPlusOne ? 1 + PLUS_ONE_USE_RATE : 1)
+            const householdGuests = inv.guest.household.guests ?? []
+            const kidsParentId = kidsHostId(householdGuests)
+            // Once the parent has RSVP'd, the kids they listed (or didn't) are the answer.
+            const hasOpenKids =
+              event.allowTagAlongs &&
+              inv.rsvp === RSVP_STATUS.INVITED &&
+              kidsParentId !== undefined &&
+              kidsParentId === inv.guest.id &&
+              !householdGuests.some(isKidTagAlong)
+            return (
+              sum +
+              weight *
+                (1 +
+                  (hasOpenPlusOne ? PLUS_ONE_USE_RATE : 0) +
+                  (hasOpenKids ? EXPECTED_KIDS_PER_HOUSEHOLD : 0))
+            )
           }, 0)
       )
 

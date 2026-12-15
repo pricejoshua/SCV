@@ -7,6 +7,7 @@ import { FaCircleCheck } from 'react-icons/fa6'
 import { RxCrossCircled } from 'react-icons/rx'
 import type { Event, RsvpFormResponse } from '~/app/utils/shared-types'
 import { type PlusOneName, useRsvpForm } from '~/components/contexts/rsvp-form-context'
+import { kidsHostId } from '~/lib/guests/kids'
 
 type RsvpConfirmationProps = {
   basePath: string
@@ -16,6 +17,14 @@ type RsvpConfirmationProps = {
 export default function RsvpConfirmation({ basePath, setCurrentStep }: RsvpConfirmationProps) {
   const t = useTranslations('rsvp')
   const rsvpFormData = useRsvpForm()
+  // Kids are added to every event their parent is attending.
+  const kidsParentId = kidsHostId(
+    (rsvpFormData.selectedHousehold?.guests ?? []).filter((guest) =>
+      rsvpFormData.rsvpResponses.some(
+        (response) => response.guestId === guest.id && response.rsvp === 'Attending'
+      )
+    )
+  )
   return (
     <div className='flex flex-col pt-5 pb-8'>
       <h2 className='text-2xl tracking-widest'>
@@ -48,6 +57,8 @@ export default function RsvpConfirmation({ basePath, setCurrentStep }: RsvpConfi
               event={event}
               rsvpResponses={rsvpFormData.rsvpResponses}
               newPlusOnes={rsvpFormData.newPlusOnes ?? {}}
+              newKids={rsvpFormData.newKids ?? []}
+              kidsParentId={kidsParentId}
             />
           )
         })}
@@ -60,12 +71,26 @@ const ConfirmationListItem = ({
   event,
   rsvpResponses,
   newPlusOnes,
+  newKids,
+  kidsParentId,
 }: {
   event: Event
   rsvpResponses: RsvpFormResponse[]
   newPlusOnes: Record<number, PlusOneName>
+  newKids: PlusOneName[]
+  kidsParentId: number | undefined
 }) => {
   const tCommon = useTranslations('common')
+  const t = useTranslations('rsvp')
+  const kidsComing =
+    newKids.length > 0 &&
+    kidsParentId !== undefined &&
+    rsvpResponses.some(
+      (response) =>
+        response.eventId === event.id &&
+        response.guestId === kidsParentId &&
+        response.rsvp === 'Attending'
+    )
   return (
     <li className='flex flex-col gap-3 border-b-2 py-6'>
       <div className='flex items-start justify-between'>
@@ -95,6 +120,12 @@ const ConfirmationListItem = ({
         }
         return null
       })}
+      {kidsComing && (
+        <div className='flex items-center gap-3'>
+          <FaCircleCheck size={22} />
+          {t('kids')}: {newKids.map((kid) => `${kid.firstName} ${kid.lastName}`).join(', ')}
+        </div>
+      )}
     </li>
   )
 }

@@ -31,6 +31,15 @@ export const DEFAULT_LIKELIHOOD_WEIGHT = 0.65
 export const PLUS_ONE_USE_RATE = 0.6
 
 /**
+ * Kids expected from a household tagged "Can Bring Kids" that hasn't listed
+ * any yet, before weighting by the parent's own chance of coming. A guess: the
+ * tag is for families who may or may not bring theirs, so about one child per
+ * household. Once kids are listed at RSVP they count through their own
+ * invitations instead.
+ */
+export const EXPECTED_KIDS_PER_HOUSEHOLD = 1
+
+/**
  * Display labels for the 1-5 likelihoodOfAttending scale.
  */
 export const LIKELIHOOD_LABELS = ['Unlikely', 'Not Sure', 'Maybe', 'Likely', 'Very Likely'] as const

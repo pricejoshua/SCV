@@ -6,11 +6,14 @@
  * A tag-along may also carry a placeholder name ("Guest" / "of Jane Smith") when
  * the couple adds an unnamed slot by hand; the household fills it in at RSVP.
  */
+import { isKidTagAlong } from '~/lib/guests/kids'
+
 type NamedGuest = { firstName: string; lastName: string }
 
 type TaggedGuest = {
   id: number
   isTagAlong: boolean
+  ageGroup?: string | null
   guestTagAssignments?: Array<{ guestTag?: { name: string } | null }>
 }
 
@@ -36,10 +39,11 @@ export const hasPlusOneTag = (guest: TaggedGuest): boolean =>
 /**
  * Guests in a household who may still add a +1. Each tagged guest gets one
  * slot; tag-alongs already in the household use up slots in guest-id order, so
- * a household that already brought its +1 isn't offered another.
+ * a household that already brought its +1 isn't offered another. Kids added
+ * under a "Can Bring Kids" tag are child tag-alongs and don't use up slots.
  */
 export const plusOneEligibleHostIds = (guests: TaggedGuest[]): number[] => {
-  const usedSlots = guests.filter((guest) => guest.isTagAlong).length
+  const usedSlots = guests.filter((guest) => guest.isTagAlong && !isKidTagAlong(guest)).length
   return guests
     .filter(hasPlusOneTag)
     .map((guest) => guest.id)

@@ -11,6 +11,7 @@
 // biome-ignore lint/style/noRestrictedImports: Application services use PrismaClient for cross-domain transactions
 import type { Prisma, PrismaClient } from '@prisma/client'
 import { TRPCError } from '@trpc/server'
+import { hasKidsTag } from '~/lib/guests/kids'
 import { hasPlusOneTag, plusOneEligibleHostIds } from '~/lib/guests/plus-one'
 import type {
   SubmitPublicRsvpSchemaInput,
@@ -57,6 +58,7 @@ export class RsvpSubmissionService {
       answersToQuestions: data.answersToQuestions,
       plusOneNames: data.plusOneNames,
       newPlusOnes: data.newPlusOnes,
+      newKids: data.newKids,
     })
   }
 
@@ -117,6 +119,7 @@ export class RsvpSubmissionService {
 
       // After the invitation updates, so each +1 copies the host's new answers.
       await this.createPlusOnes(tx, data.newPlusOnes ?? [])
+      await this.createKids(tx, data.newKids ?? [])
 
       await Promise.all(
         data.answersToQuestions.map(async (answer: AnswerToQuestion) => {
@@ -215,23 +218,25 @@ export class RsvpSubmissionService {
   }
 
   /**
-   * A submission may only rename tag-alongs and add +1s for "Plus One"-tagged
-   * hosts, all in the same household as the guests it RSVPs for, so a public
+   * A submission may only rename tag-alongs, add +1s for "Plus One"-tagged
+   * hosts and add kids for "Can Bring Kids"-tagged parents, all in the same household as the guests it RSVPs for, so a public
    * RSVP can't touch other households.
    */
   private async ensurePlusOnesAllowed(
     weddingId: string,
-    data: Pick<SubmitRsvpSchemaInput, 'rsvpResponses' | 'plusOneNames' | 'newPlusOnes'>
+    data: Pick<SubmitRsvpSchemaInput, 'rsvpResponses' | 'plusOneNames' | 'newPlusOnes' | 'newKids'>
   ): Promise<void> {
     const plusOneNames = data.plusOneNames ?? []
     const newPlusOnes = data.newPlusOnes ?? []
-    if (plusOneNames.length === 0 && newPlusOnes.length === 0) return
+    const newKids = data.newKids ?? []
+    if (plusOneNames.length === 0 && newPlusOnes.length === 0 && newKids.length === 0) return
 
     const guestIds = [
       ...new Set([
         ...data.rsvpResponses.map((response) => response.guestId),
         ...plusOneNames.map((entry) => entry.guestId),
         ...newPlusOnes.map((entry) => entry.guestId),
+        ...newKids.map((entry) => entry.guestId),
       ]),
     ]
     const guests = await this.db.guest.findMany({
@@ -252,12 +257,17 @@ export class RsvpSubmissionService {
       const host = guestsById.get(entry.guestId)
       return !!host && hasPlusOneTag(host)
     })
+    const parentsAreTagged = newKids.every((entry) => {
+      const parent = guestsById.get(entry.guestId)
+      return !!parent && hasKidsTag(parent)
+    })
 
     if (
       guests.length !== guestIds.length ||
       householdIds.size !== 1 ||
       !renamesAreTagAlongs ||
-      !hostsAreTagged
+      !hostsAreTagged ||
+      !parentsAreTagged
     ) {
       throw new TRPCError({
         code: 'FORBIDDEN',
@@ -288,6 +298,7 @@ export class RsvpSubmissionService {
         id: true,
         weddingId: true,
         isTagAlong: true,
+        ageGroup: true,
         guestTagAssignments: { select: { guestTag: { select: { name: true } } } },
         invitations: { select: { eventId: true, rsvp: true } },
       },
@@ -323,11 +334,63 @@ export class RsvpSubmissionService {
     }
   }
 
+  /**
+   * Add each child as a child tag-along in the parent's household, invited to
+   * the parent's events with the parent's answer. No cap beyond the schema's:
+   * the "Can Bring Kids" grant doesn't fix a number.
+   */
+  private async createKids(
+    tx: Prisma.TransactionClient,
+    newKids: SubmitRsvpSchemaInput['newKids']
+  ): Promise<void> {
+    if (newKids.length === 0) return
+
+    const parentIds = [...new Set(newKids.map((entry) => entry.guestId))]
+    const parents = await tx.guest.findMany({
+      where: { id: { in: parentIds } },
+      select: {
+        id: true,
+        weddingId: true,
+        householdId: true,
+        invitations: { select: { eventId: true, rsvp: true } },
+      },
+    })
+    const parentsById = new Map(parents.map((parent) => [parent.id, parent]))
+    const now = new Date()
+
+    for (const entry of newKids) {
+      const parent = parentsById.get(entry.guestId)
+      if (!parent) continue
+
+      await tx.guest.create({
+        data: {
+          weddingId: parent.weddingId,
+          householdId: parent.householdId,
+          firstName: entry.firstName,
+          lastName: entry.lastName,
+          isTagAlong: true,
+          isPrimaryContact: false,
+          ageGroup: 'CHILD',
+          invitations: {
+            create: parent.invitations
+              .filter((invitation) => invitation.rsvp !== 'Not Invited')
+              .map((invitation) => ({
+                weddingId: parent.weddingId,
+                eventId: invitation.eventId,
+                rsvp: invitation.rsvp,
+                ...(invitation.rsvp === 'Invited' ? {} : { submittedAt: now }),
+              })),
+          },
+        },
+      })
+    }
+  }
+
   private async ensureSubmissionBelongsToWedding(
     weddingId: string,
     data: Pick<
       SubmitRsvpSchemaInput,
-      'rsvpResponses' | 'answersToQuestions' | 'plusOneNames' | 'newPlusOnes'
+      'rsvpResponses' | 'answersToQuestions' | 'plusOneNames' | 'newPlusOnes' | 'newKids'
     >
   ): Promise<void> {
     await this.ensurePlusOnesAllowed(weddingId, data)

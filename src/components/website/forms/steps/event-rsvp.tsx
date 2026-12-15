@@ -12,6 +12,7 @@ import {
   useUpdateRsvpForm,
 } from '~/components/contexts/rsvp-form-context'
 import { upsertRsvpResponses } from '~/components/website/forms/rsvp-state'
+import { hasKidsTag, isKidTagAlong, MAX_KIDS_PER_RSVP } from '~/lib/guests/kids'
 import { isUnnamedPlusOne, plusOneEligibleHostIds } from '~/lib/guests/plus-one'
 
 const isComplete = (name: PlusOneName | undefined) =>
@@ -83,11 +84,24 @@ export default function EventRsvpForm({
         eligibleHostIds.has(guest.id) && rsvpResponsesByGuestId[guest.id]?.rsvp === 'Attending'
     )
     .map((guest) => guest.id)
+  // "Can Bring Kids" is one list per household, shown on any event a tagged
+  // parent is attending. undefined = not bringing kids.
+  const householdGuests = rsvpFormData.selectedHousehold?.guests ?? []
+  const kidsParent = householdGuests.find(hasKidsTag)
+  const showKids = invitedGuests.some(
+    (guest) => hasKidsTag(guest) && rsvpResponsesByGuestId[guest.id]?.rsvp === 'Attending'
+  )
+  const hasListedKids = householdGuests.some(isKidTagAlong)
+  const [kids, setKids] = useState<PlusOneName[] | undefined>(() =>
+    rsvpFormData.newKids?.length ? rsvpFormData.newKids : undefined
+  )
+  const blankKid = (): PlusOneName => ({ firstName: '', lastName: kidsParent?.lastName ?? '' })
   const hasNamedAllPlusOnes =
     attendingPlusOneIds.every((guestId) => isComplete(plusOneNames[guestId])) &&
     attendingHostIds.every(
       (hostId) => newPlusOnes[hostId] === undefined || isComplete(newPlusOnes[hostId])
-    )
+    ) &&
+    (!showKids || (kids ?? []).every(isComplete))
   const hasAnsweredAllGuests = eventResponses.length === invitedGuests.length && hasNamedAllPlusOnes
 
   return (
@@ -165,6 +179,55 @@ export default function EventRsvpForm({
           )
         })}
       </ul>
+      {showKids && (
+        <div className='flex flex-col gap-2'>
+          <label className='flex items-center gap-2 text-sm'>
+            <input
+              type='checkbox'
+              className='h-4 w-4'
+              checked={kids !== undefined}
+              onChange={(e) => setKids(e.target.checked ? [blankKid()] : undefined)}
+            />
+            {hasListedKids ? t('bringingMoreKids') : t('bringingKids')}
+          </label>
+          {kids?.map((kid, index) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: rows are fully controlled inputs with no other identity
+            <div key={index} className='flex items-end gap-2'>
+              <div className='flex-1'>
+                <NameFields
+                  name={kid}
+                  firstNameLabel={t('kidFirstName')}
+                  lastNameLabel={t('kidLastName')}
+                  onChange={(name) =>
+                    setKids((prev) => prev?.map((existing, i) => (i === index ? name : existing)))
+                  }
+                />
+              </div>
+              <button
+                type='button'
+                className='border border-stone-400 px-3 py-2 text-sm text-stone-500'
+                onClick={() =>
+                  setKids((prev) => {
+                    const next = prev?.filter((_, i) => i !== index) ?? []
+                    return next.length > 0 ? next : undefined
+                  })
+                }
+              >
+                {t('removeKid')}
+              </button>
+            </div>
+          ))}
+          {kids !== undefined && kids.length < MAX_KIDS_PER_RSVP && (
+            <button
+              type='button'
+              className='self-start border-stone-500 border-b text-sm'
+              onClick={() => setKids((prev) => [...(prev ?? []), blankKid()])}
+            >
+              + {t('addKid')}
+            </button>
+          )}
+        </div>
+      )}
       <button
         className={`mt-3 py-3 text-white text-xl tracking-wide ${!hasAnsweredAllGuests ? 'cursor-not-allowed bg-stone-400' : 'bg-stone-700'}`}
         disabled={!hasAnsweredAllGuests}
@@ -195,6 +258,8 @@ export default function EventRsvpForm({
             rsvpResponses: upsertRsvpResponses(rsvpFormData.rsvpResponses, responses),
             plusOneNames: nextPlusOneNames,
             newPlusOnes: nextNewPlusOnes,
+            // A step with no tagged parent attending leaves the list alone.
+            newKids: showKids ? (kids ?? []).map(trimName) : (rsvpFormData.newKids ?? []),
           })
           goNext?.()
         }}
@@ -258,13 +323,19 @@ function RsvpSelection({ eventId, guestId, guestName, response, onSelect }: Rsvp
 function NameFields({
   prompt,
   name,
+  firstNameLabel,
+  lastNameLabel,
   onChange,
 }: {
   prompt?: string
   name: PlusOneName
+  firstNameLabel?: string
+  lastNameLabel?: string
   onChange: (name: PlusOneName) => void
 }) {
   const t = useTranslations('rsvp')
+  const firstLabel = firstNameLabel ?? t('plusOneFirstName')
+  const lastLabel = lastNameLabel ?? t('plusOneLastName')
   const inputClass =
     'w-1/2 border border-stone-400 bg-white p-2 text-black placeholder:text-gray-500'
   return (
@@ -274,8 +345,8 @@ function NameFields({
         <input
           type='text'
           autoComplete='off'
-          aria-label={t('plusOneFirstName')}
-          placeholder={t('plusOneFirstName')}
+          aria-label={firstLabel}
+          placeholder={firstLabel}
           value={name.firstName}
           onChange={(e) => onChange({ ...name, firstName: e.target.value })}
           className={inputClass}
@@ -283,8 +354,8 @@ function NameFields({
         <input
           type='text'
           autoComplete='off'
-          aria-label={t('plusOneLastName')}
-          placeholder={t('plusOneLastName')}
+          aria-label={lastLabel}
+          placeholder={lastLabel}
           value={name.lastName}
           onChange={(e) => onChange({ ...name, lastName: e.target.value })}
           className={inputClass}
