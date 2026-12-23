@@ -119,13 +119,23 @@ jest.mock('~/trpc/react', () => ({
           mutate: (
             payload: unknown,
             options?: {
-              onSuccess?: () => void
+              onSuccess?: (result: unknown) => void
               onError?: (error: { message: string }) => void
             }
           ) => {
             mockHouseholdUpdateMutate(payload)
 
-            const resolveSuccess = () => options?.onSuccess?.()
+            const guestParty =
+              (payload as { guestParty?: Array<{ guestId?: number; invites: object }> })
+                .guestParty ?? []
+            const result = {
+              guests: guestParty.map(({ guestId, invites, ...guest }, index) => ({
+                ...guest,
+                id: guestId ?? 900 + index,
+                invitations: Object.entries(invites).map(([eventId, rsvp]) => ({ eventId, rsvp })),
+              })),
+            }
+            const resolveSuccess = () => options?.onSuccess?.(result)
             const resolveError = () =>
               options?.onError?.({ message: 'Another guest already uses that email address.' })
 
@@ -473,6 +483,88 @@ describe('GuestsView', () => {
     }
     expect(payload.guestParty).toHaveLength(3)
     expect(payload.guestParty.map((guest) => guest.guestId)).toEqual([1, 2, 4])
+  })
+
+  describe('saving members more than once before the page data refreshes', () => {
+    type MembersPayload = {
+      guestParty: Array<{ guestId?: number; isPrimaryContact: boolean }>
+      deletedGuests?: number[]
+    }
+    const lastPayload = () => mockHouseholdUpdateMutate.mock.calls.at(-1)?.[0] as MembersPayload
+
+    const openMembers = () =>
+      fireEvent.click(screen.getByRole('button', { name: 'Manage members' }))
+    const saveMembers = async (expectedCalls: number) => {
+      fireEvent.click(screen.getByRole('button', { name: 'Save members' }))
+      await waitFor(() => {
+        expect(mockHouseholdUpdateMutate).toHaveBeenCalledTimes(expectedCalls)
+        expect(screen.getByRole('button', { name: 'Manage members' })).toBeInTheDocument()
+      })
+    }
+
+    beforeEach(() => {
+      render(
+        <GuestsView
+          events={events}
+          households={households}
+          selectedEventId='all'
+          setPrefillHousehold={jest.fn()}
+          setPrefillEvent={jest.fn()}
+          onImportClick={jest.fn()}
+        />
+      )
+      fireEvent.click(screen.getByRole('button', { name: /select alex rivera household/i }))
+      openMembers()
+    })
+
+    it('does not resend a removed guest, even a former primary', async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Set Jamie Rivera as primary' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Remove Alex Rivera' }))
+      await saveMembers(1)
+      expect(lastPayload().deletedGuests).toEqual([1])
+
+      openMembers()
+      await saveMembers(2)
+      expect(lastPayload().guestParty).toMatchObject([{ guestId: 2, isPrimaryContact: true }])
+      expect(lastPayload().deletedGuests).toBeUndefined()
+      expect(mockRefresh).toHaveBeenCalled()
+    })
+
+    it('uses the real id of a guest added by the previous save', async () => {
+      fireEvent.click(screen.getByRole('button', { name: /add guest/i }))
+      fireEvent.change(screen.getByLabelText('First name (member 3)'), {
+        target: { value: 'Taylor' },
+      })
+      fireEvent.change(screen.getByLabelText('Last name (member 3)'), {
+        target: { value: 'Rivera' },
+      })
+      await saveMembers(1)
+
+      openMembers()
+      await saveMembers(2)
+      expect(lastPayload().guestParty.map((guest) => guest.guestId)).toEqual([1, 2, 902])
+    })
+  })
+
+  it('shows a primary member who is hidden by the event tab in the members modal', () => {
+    render(
+      <GuestsView
+        events={events}
+        households={[{ ...households[0], guests: [households[0].guests[1]] }]}
+        allHouseholds={households}
+        selectedEventId='event-1'
+        setPrefillHousehold={jest.fn()}
+        setPrefillEvent={jest.fn()}
+        onImportClick={jest.fn()}
+      />
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /select jamie rivera household/i }))
+    fireEvent.click(screen.getByRole('button', { name: 'Manage members' }))
+
+    expect(screen.getByLabelText('First name (member 1)')).toHaveValue('Alex')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Save members' })).toBeEnabled()
   })
 
   it('should patch the saved household even if selection changes before mutation resolves', async () => {

@@ -76,6 +76,8 @@ export default function GuestsView({
   const toggleGuestForm = useToggleGuestForm()
   const router = useRouter()
   const [localHouseholds, setLocalHouseholds] = useState(households)
+  // Every party with all its members, ignoring the event tab
+  const [localAllHouseholds, setLocalAllHouseholds] = useState(allHouseholds)
   const [filters, setFilters] = useState<GuestListFilters>(EMPTY_GUEST_FILTERS)
   const filteredHouseholds = useMemo(
     () => filterHouseholds(localHouseholds, filters),
@@ -137,6 +139,25 @@ export default function GuestsView({
     setLocalHouseholds(households)
   }, [households])
 
+  useEffect(() => {
+    setLocalAllHouseholds(allHouseholds)
+  }, [allHouseholds])
+
+  // Both lists come from server props, so a save patches them for instant feedback
+  // and then calls refreshHouseholds to re-fetch the props.
+  const updateLocalHouseholds = useCallback(
+    (update: (previous: HouseholdWithGuests[]) => HouseholdWithGuests[]) => {
+      setLocalHouseholds(update)
+      setLocalAllHouseholds(update)
+    },
+    []
+  )
+
+  const refreshHouseholds = useCallback(() => {
+    void utils.dashboard.getForActiveWorkspace.invalidate()
+    router.refresh()
+  }, [router, utils])
+
   // Filters are per event tab, so a stale RSVP filter can't hide guests on another tab
   useEffect(() => {
     void selectedEventId
@@ -195,8 +216,8 @@ export default function GuestsView({
   )
 
   const selectedCanonicalHousehold = useMemo(
-    () => allHouseholds.find((household) => household.id === selectedHouseholdId),
-    [allHouseholds, selectedHouseholdId]
+    () => localAllHouseholds.find((household) => household.id === selectedHouseholdId),
+    [localAllHouseholds, selectedHouseholdId]
   )
 
   useEffect(() => {
@@ -283,7 +304,7 @@ export default function GuestsView({
       },
       {
         onSuccess: () => {
-          setLocalHouseholds((previous) =>
+          updateLocalHouseholds((previous) =>
             previous.map((household) => {
               if (household.id !== activeHouseholdId) return household
 
@@ -305,24 +326,30 @@ export default function GuestsView({
             setEditingSections(new Set())
           }
           toast.success('Guest details saved')
-          void utils.dashboard.getForActiveWorkspace.invalidate()
+          refreshHouseholds()
         },
         onError: (error) => {
           toast.error(`Failed to save guest details: ${error.message}`)
         },
       }
     )
-  }, [drawerDraft, selectedCanonicalHousehold, selectedHouseholdId, updateHouseholdMutation, utils])
+  }, [
+    drawerDraft,
+    refreshHouseholds,
+    selectedCanonicalHousehold,
+    selectedHouseholdId,
+    updateHouseholdMutation,
+    updateLocalHouseholds,
+  ])
 
   const saveMembersChanges = useCallback(
     async (nextMembers: HouseholdMemberDraft[]) => {
-      if (!selectedCanonicalHousehold || !selectedHousehold) return 'Party not found.'
+      if (!selectedCanonicalHousehold) return 'Party not found.'
 
       const activeHouseholdId = selectedCanonicalHousehold.id
       const canonicalGuestsById = new Map(
         selectedCanonicalHousehold.guests.map((guest) => [guest.id, guest])
       )
-      const editableGuestIds = new Set(selectedHousehold.guests.map((guest) => guest.id))
 
       const guestParty = nextMembers.map((member) => {
         const canonicalGuest =
@@ -368,29 +395,7 @@ export default function GuestsView({
           .map((member) => member.id)
           .filter((memberId): memberId is number => memberId !== undefined)
       )
-      const hiddenCanonicalGuestParty = selectedCanonicalHousehold.guests
-        .filter((guest) => !editableGuestIds.has(guest.id))
-        .map((guest) => {
-          const invites: FormInvites = {}
-          guest.invitations.forEach((invitation) => {
-            invites[invitation.eventId] = invitation.rsvp ?? 'Not Invited'
-          })
-
-          return {
-            guestId: guest.id,
-            firstName: guest.firstName,
-            lastName: guest.lastName,
-            email: guest.email,
-            phone: normalizePhoneToE164(guest.phone) ?? null,
-            isPrimaryContact: guest.isPrimaryContact,
-            ageGroup: guest.ageGroup ?? 'ADULT',
-            isTagAlong: guest.isTagAlong ?? false,
-            tagIds: guest.guestTags?.map((guestTag) => guestTag.tagId) ?? [],
-            invites,
-          }
-        })
-
-      const deletedGuests = selectedHousehold.guests
+      const deletedGuests = selectedCanonicalHousehold.guests
         .filter((guest) => !nextMemberIds.has(guest.id))
         .map((guest) => guest.id)
 
@@ -400,7 +405,7 @@ export default function GuestsView({
         updateHouseholdMutation.mutate(
           {
             householdId: activeHouseholdId,
-            guestParty: [...guestParty, ...hiddenCanonicalGuestParty],
+            guestParty,
             deletedGuests: deletedGuests.length > 0 ? deletedGuests : undefined,
             gifts: selectedCanonicalHousehold.gifts.map((gift) => ({
               eventId: gift.eventId,
@@ -409,52 +414,34 @@ export default function GuestsView({
             })),
           },
           {
-            onSuccess: () => {
-              setLocalHouseholds((previous) =>
+            onSuccess: (result) => {
+              // The server returns guests in the order they were sent, so new members
+              // pick up their real ids here
+              updateLocalHouseholds((previous) =>
                 previous.map((household) => {
                   if (household.id !== activeHouseholdId) return household
 
-                  const displayedGuestsById = new Map(
-                    household.guests.map((guest) => [guest.id, guest])
-                  )
-
                   return {
                     ...household,
-                    guests: nextMembers.map((member, index) => {
-                      const guestId = member.id ?? -(index + 1)
-                      const sourceGuest =
-                        (member.id !== undefined
-                          ? canonicalGuestsById.get(member.id)
-                          : undefined) ??
-                        (member.id !== undefined ? displayedGuestsById.get(member.id) : undefined)
-
+                    guests: result.guests.map((savedGuest, index) => {
+                      const member = nextMembers[index]
                       return {
-                        ...(sourceGuest ?? {
-                          id: guestId,
-                          householdId: household.id,
-                          weddingId: household.weddingId,
-                          isTagAlong: false,
-                          createdAt: household.createdAt,
-                          updatedAt: household.updatedAt,
-                          guestTags: [],
-                          invitations: [],
-                        }),
-                        id: guestId,
-                        firstName: member.firstName,
-                        lastName: member.lastName,
-                        email: member.email,
-                        phone: member.phone,
-                        ageGroup: member.ageGroup,
-                        isPrimaryContact: member.isPrimaryContact,
-                        isTagAlong: member.isTagAlong,
-                        guestTags: member.tagIds.map((tagId) => ({ tagId })),
+                        createdAt: household.createdAt,
+                        updatedAt: household.updatedAt,
+                        ...canonicalGuestsById.get(savedGuest.id),
+                        ...savedGuest,
+                        email: member?.email ?? null,
+                        phone: member?.phone ?? null,
+                        ageGroup: member?.ageGroup ?? 'ADULT',
+                        isTagAlong: member?.isTagAlong ?? false,
+                        guestTags: member?.tagIds.map((tagId) => ({ tagId })) ?? [],
                       }
                     }),
                   }
                 })
               )
               toast.success('Household members saved')
-              void utils.dashboard.getForActiveWorkspace.invalidate()
+              refreshHouseholds()
               resolve(null)
             },
             onError: (error) => {
@@ -465,7 +452,13 @@ export default function GuestsView({
         )
       })
     },
-    [events, selectedCanonicalHousehold, selectedHousehold, updateHouseholdMutation, utils]
+    [
+      events,
+      refreshHouseholds,
+      selectedCanonicalHousehold,
+      updateHouseholdMutation,
+      updateLocalHouseholds,
+    ]
   )
 
   const selectedEvent = useMemo(
@@ -524,18 +517,23 @@ export default function GuestsView({
           setSelectedHouseholdId(undefined)
           initializedDrawerHouseholdIdRef.current = undefined
           setEditingSections(new Set())
-          setLocalHouseholds((previous) =>
+          updateLocalHouseholds((previous) =>
             previous.filter((household) => household.id !== householdId)
           )
           toast.success('Party deleted successfully')
-          void utils.dashboard.getForActiveWorkspace.invalidate()
+          refreshHouseholds()
         },
         onError: () => {
           toast.error('Failed to delete party')
         },
       }
     )
-  }, [deleteHouseholdMutation, selectedCanonicalHousehold, utils])
+  }, [
+    deleteHouseholdMutation,
+    refreshHouseholds,
+    selectedCanonicalHousehold,
+    updateLocalHouseholds,
+  ])
 
   const { data: communicationLog = [] } = api.communicationLog.getByHouseholdId.useQuery(
     { householdId: selectedHousehold?.id ?? '' },
@@ -614,7 +612,7 @@ export default function GuestsView({
         return false
       }
       const ids = new Set(guestIds)
-      setLocalHouseholds((previous) =>
+      updateLocalHouseholds((previous) =>
         previous.map((household) => ({
           ...household,
           guests: household.guests.map((guest) => {
@@ -628,11 +626,10 @@ export default function GuestsView({
       toast.success(
         action === 'add' ? `Tagged ${people} "${tagName}"` : `Removed "${tagName}" from ${people}`
       )
-      void utils.dashboard.getForActiveWorkspace.invalidate()
-      router.refresh()
+      refreshHouseholds()
       return true
     },
-    [allTags, bulkAssignTagMutation, router, utils]
+    [allTags, bulkAssignTagMutation, refreshHouseholds, updateLocalHouseholds]
   )
 
   const handleBulkMarkSent = useCallback(
@@ -839,6 +836,7 @@ export default function GuestsView({
         {selectedHousehold ? (
           <GuestDetailPanelContent
             selectedHousehold={selectedHousehold}
+            allGuests={(selectedCanonicalHousehold ?? selectedHousehold).guests}
             selectedEventId={selectedEventId}
             events={events}
             selectedEventResponses={selectedEventResponses}

@@ -100,6 +100,8 @@ const copyToClipboard = async (value: string) => {
 
 type GuestDetailPanelContentProps = {
   selectedHousehold: HouseholdWithGuests
+  /** Every member of the party, including those the selected event tab hides */
+  allGuests: HouseholdWithGuests['guests']
   selectedEventId: string
   events: Event[]
   selectedEventResponses?: SelectedEventResponse[]
@@ -123,6 +125,7 @@ type GuestDetailPanelContentProps = {
 export function GuestDetailPanelContent(props: Readonly<GuestDetailPanelContentProps>) {
   const {
     selectedHousehold,
+    allGuests,
     selectedEventId,
     events,
     selectedEventResponses,
@@ -147,7 +150,7 @@ export function GuestDetailPanelContent(props: Readonly<GuestDetailPanelContentP
   const generateHouseholdInviteLink = api.householdInvite.generateLink.useMutation()
   const { data: website } = api.website.getByUserId.useQuery()
   const isWebsiteMissing = website === null
-  const partyMembers = selectedHousehold.guests.map((guest) => ({
+  const partyMembers = allGuests.map((guest) => ({
     id: guest.id,
     firstName: guest.firstName,
     lastName: guest.lastName,
@@ -230,7 +233,7 @@ export function GuestDetailPanelContent(props: Readonly<GuestDetailPanelContentP
         >
           <ul className='space-y-2'>
             {partyMembers.map((guest, index) => {
-              const matchedGuest = selectedHousehold.guests.find((member) => member.id === guest.id)
+              const matchedGuest = allGuests.find((member) => member.id === guest.id)
               const invitations = matchedGuest?.invitations ?? []
               const rsvp = getDisplayRsvpForGuest(selectedEventId, invitations)
 
