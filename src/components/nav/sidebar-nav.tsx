@@ -5,6 +5,7 @@ import {
   CalendarDays,
   Globe,
   LayoutDashboard,
+  Link2,
   ListChecks,
   Settings,
   Store,
@@ -29,6 +30,7 @@ const SIDEBAR_SECTIONS: readonly SidebarSection[] = [
       { label: 'Wedding Website', href: '/website', icon: Globe },
       { label: 'Vendors', href: '/vendors', icon: Store },
       { label: 'Budget', href: '/budget', icon: Wallet },
+      { label: 'Links & Notes', href: '/links', icon: Link2 },
     ],
   },
   {

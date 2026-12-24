@@ -343,6 +343,16 @@ describe('proxy', () => {
     )
   })
 
+  it('treats /links as a protected app route, not a website slug', async () => {
+    mockGetSessionCookie.mockReturnValue(null)
+
+    const response = await proxy(createRequest('/links'))
+
+    expect(response.headers.get('location')).toBe(
+      'https://example.com/auth/sign-in?callbackUrl=%2Flinks'
+    )
+  })
+
   it('allows authenticated users to access protected routes', async () => {
     mockGetSessionCookie.mockReturnValue('session-token')
     const response = await proxy(createRequest('/events', 'session-token'))

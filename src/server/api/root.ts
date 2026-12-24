@@ -16,6 +16,7 @@ import { householdRouter } from '~/server/domains/household/household.router'
 import { invitationRouter } from '~/server/domains/invitation/invitation.router'
 import { messagingRouter } from '~/server/domains/messaging/messaging.router'
 import { milestoneRouter } from '~/server/domains/milestone/milestone.router'
+import { planningNoteRouter } from '~/server/domains/planning-note/planning-note.router'
 import { questionRouter } from '~/server/domains/question/question.router'
 import { seatingRouter } from '~/server/domains/seating/seating.router'
 import { createSelfFillRouter } from '~/server/domains/self-fill'
@@ -70,6 +71,9 @@ export const appRouter = createTRPCRouter({
   vendor: vendorRouter,
   milestone: milestoneRouter,
   task: taskRouter,
+
+  // Links & Notes page
+  planningNote: planningNoteRouter,
 
   // Budgeting
   budget: budgetRouter,

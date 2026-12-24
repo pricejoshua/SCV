@@ -57,6 +57,7 @@ model Wedding {
   faqs            Faq[]
   notifications   Notification[]
   householdNotes  HouseholdNote[]
+  planningNotes   PlanningNote[]
   vendorNotes     VendorNote[]
   vendorCategoryConfigs VendorCategoryConfig[]
 
@@ -545,6 +546,22 @@ model Invitation {
   @@index([weddingId])
   @@index([guestId])
   @@index([eventId])
+}
+
+// Links & Notes page: a saved link (url set) or a freeform note (url null)
+model PlanningNote {
+  id        String  @id @default(uuid())
+  weddingId String
+  wedding   Wedding @relation(fields: [weddingId], references: [id], onDelete: Cascade)
+
+  title String?
+  url   String?
+  body  String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([weddingId, updatedAt(sort: Desc)])
 }
 
 // Seating chart: a table placed on an event's floor plan

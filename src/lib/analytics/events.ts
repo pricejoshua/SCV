@@ -184,6 +184,11 @@ export const TRPC_EVENT_MAP: Record<string, string> = {
   'task.complete': 'checklist.task.completed',
   'task.delete': 'checklist.task.removed',
 
+  // Links & Notes page
+  'planningNote.create': 'planning_note.added',
+  'planningNote.update': 'planning_note.updated',
+  'planningNote.delete': 'planning_note.removed',
+
   // Milestones
   'milestone.attest': 'milestone.attested',
   'milestone.dismiss': 'milestone.dismissed',
