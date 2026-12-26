@@ -5,6 +5,7 @@ import { getLocaleFromCountry, type Locale } from '~/lib/locale/locale-detection
 import { POSTHOG_PROXY_PATH } from '~/lib/observability/config'
 import { reservedWebsiteRootSegmentsSet } from '~/lib/website/reserved-root-segments'
 import { getRootWebsiteSubUrl } from '~/lib/website/root-website'
+import { isSitePage } from '~/templates/shared/site-pages'
 import { isVoyagePage } from '~/templates/voyage/site'
 
 // PostHog reverse proxy (see rewrites in next.config.js). Middleware runs before
@@ -42,6 +43,8 @@ const isPublicTrpcPath = (pathname: string): boolean => {
 }
 const PUBLIC_EXACT_PATHS = ['/', '/api/blob/upload', '/api/locale', '/pricing', '/open-source']
 
+const isContentPage = (page: string): boolean => isSitePage(page) || isVoyagePage(page)
+
 const isReservedSlug = (slug: string): boolean =>
   reservedWebsiteRootSegmentsSet.has(slug) || slug.startsWith('auth') || slug.startsWith('join')
 
@@ -57,7 +60,7 @@ const isPublicWebsitePath = (pathname: string): boolean => {
     if (!slug || isReservedSlug(slug)) return false
     if (segments.length === 2) return true
     // Each content route still enforces website password/invite access itself.
-    if (segments.length === 3 && segments[2] && isVoyagePage(segments[2])) return true
+    if (segments.length === 3 && segments[2] && isContentPage(segments[2])) return true
     if (segments.length === 3 && segments[2] === 'rsvp') return true
     if (segments.length === 3 && segments[2] === 'save-the-date') return true
     if (segments.length === 4 && segments[2] === 'save-the-date') return true
@@ -85,7 +88,7 @@ const getLegacyWebsiteRedirect = (req: NextRequest): URL | null => {
 const ROOT_WEBSITE_SUBPAGES = new Set(['rsvp', 'save-the-date'])
 
 const isRootWebsiteSubpage = (segment: string | undefined): boolean =>
-  !!segment && (ROOT_WEBSITE_SUBPAGES.has(segment) || isVoyagePage(segment))
+  !!segment && (ROOT_WEBSITE_SUBPAGES.has(segment) || isContentPage(segment))
 
 /** `/rsvp`, `/story`, ... render the root wedding's pages for everyone. */
 const getRootWebsiteSubpageRewrite = (req: NextRequest): URL | null => {

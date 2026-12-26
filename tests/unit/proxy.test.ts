@@ -245,6 +245,7 @@ describe('proxy', () => {
     'puebla',
     'mexico',
     'story',
+    'details',
     'faq',
     'registry',
   ])('lets guests reach the %s page without an application login', async (page) => {

@@ -10,6 +10,7 @@ import { ClassicHome } from '~/templates/classic/components/home'
 import { ClassicHomeMobile } from '~/templates/classic/components/home-mobile'
 import { ClassicInvitation } from '~/templates/classic/components/invitation'
 import { ClassicMinimal } from '~/templates/classic/components/minimal'
+import { ClassicPage } from '~/templates/classic/components/page'
 import { ClassicSaveTheDate } from '~/templates/classic/components/save-the-date'
 import { ClassicSections } from '~/templates/classic/components/sections'
 import { classicTheme } from '~/templates/classic/theme'
@@ -25,5 +26,6 @@ export const classicTemplate: WeddingTemplate = {
     SaveTheDate: ClassicSaveTheDate,
     Invitation: ClassicInvitation,
     Sections: ClassicSections,
+    Page: ClassicPage,
   },
 }

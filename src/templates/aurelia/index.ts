@@ -12,6 +12,7 @@
 import { AureliaHome } from '~/templates/aurelia/components/home'
 import { AureliaInvitation } from '~/templates/aurelia/components/invitation'
 import { AureliaMinimal } from '~/templates/aurelia/components/minimal'
+import { AureliaPage } from '~/templates/aurelia/components/page'
 import { AureliaSaveTheDate } from '~/templates/aurelia/components/save-the-date'
 import { AureliaSections } from '~/templates/aurelia/components/sections'
 import { aureliaTheme } from '~/templates/aurelia/theme'
@@ -28,5 +29,6 @@ export const aureliaTemplate: WeddingTemplate = {
     SaveTheDate: AureliaSaveTheDate,
     Invitation: AureliaInvitation,
     Sections: AureliaSections,
+    Page: AureliaPage,
   },
 }

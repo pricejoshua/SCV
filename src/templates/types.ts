@@ -16,14 +16,15 @@ import type { ComponentType, CSSProperties } from 'react'
 import type { WeddingPageData } from '~/server/domains/website/website.types'
 import type { WebsiteSection } from '~/server/domains/website-section/website-section.types'
 import type { TemplateMeta } from '~/templates/catalog'
+import type { SitePage } from '~/templates/shared/site-pages'
 
 /**
  * Props shared by the rich, content-bearing surfaces (home, save the date,
  * invitation). These render directly from the couple's wedding data.
  *
  * Note: the content sections (`weddingData.sections`) are rendered only by the
- * home surface via the template's `Sections` component — Save the Date and
- * Invitation intentionally do not render them.
+ * template's content pages — Home, Save the Date and Invitation intentionally
+ * do not render them.
  */
 export type TemplateSurfaceProps = {
   weddingData: WeddingPageData
@@ -31,6 +32,13 @@ export type TemplateSurfaceProps = {
   path: string
   /** Optional intro copy from the HOME website section. */
   introText?: string
+}
+
+/** Props for a content page (`/story`, `/registry`, …). See `shared/site-pages.ts`. */
+export type TemplatePageProps = {
+  weddingData: WeddingPageData
+  path: string
+  page: SitePage
 }
 
 /**
@@ -79,6 +87,8 @@ export type TemplateComponents = {
   Invitation: ComponentType<TemplateSurfaceProps>
   /** Renders the enabled content sections in the template's own layout. */
   Sections: ComponentType<TemplateSectionsProps>
+  /** Renders one content page. Omitted by Voyage, which has its own page set. */
+  Page?: ComponentType<TemplatePageProps>
 }
 
 /**

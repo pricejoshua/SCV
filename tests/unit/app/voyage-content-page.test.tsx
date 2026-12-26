@@ -28,7 +28,12 @@ jest.mock('~/components/website/personalized-welcome', () => ({
   ),
 }))
 jest.mock('~/templates', () => ({
-  resolveTemplate: (id: string) => ({ id }),
+  resolveTemplate: (id: string) => ({
+    id,
+    components: {
+      Page: id === 'voyage' ? undefined : ({ page }: { page: string }) => <div>Split: {page}</div>,
+    },
+  }),
   TemplateThemeProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }))
 jest.mock('~/templates/voyage/components/content-page', () => ({
@@ -81,6 +86,33 @@ it.each(['classic', 'aurelia'])('does not expose Voyage pages for %s', async (te
     loadResult: { ...ready, weddingData: { ...ready.weddingData, website: { templateId } } },
   })
   await expect(Page({ params: params() })).rejects.toThrow('NOT_FOUND')
+})
+it.each([
+  'classic',
+  'aurelia',
+])('renders %s pages that have content and 404s the rest', async (templateId) => {
+  const registry = {
+    id: 'r',
+    type: 'REGISTRY',
+    content: { heading: 'Registry', body: 'No gifts needed.', links: [] },
+  }
+  mockLoad.mockResolvedValue({
+    loadResult: {
+      ...ready,
+      weddingData: {
+        ...ready.weddingData,
+        website: { templateId },
+        sections: [registry],
+        events: [],
+      },
+    },
+  })
+  render(await Page({ params: params('registry') }))
+  expect(screen.getByText('Split: registry')).toBeInTheDocument()
+  expect(await generateMetadata({ params: params('registry') })).toMatchObject({
+    title: 'Registry — Holly & Diego',
+  })
+  await expect(Page({ params: params('faq') })).rejects.toThrow('NOT_FOUND')
 })
 it('does not expose pages when the website builder is disabled', async () => {
   mockLoad.mockResolvedValue({

@@ -11,8 +11,10 @@ test.describe('Public Wedding Website', () => {
     await expect(body).toContainText(/shrek|fiona/i)
   })
 
-  test('should display wedding events on public site', async ({ page }) => {
+  test('should display wedding events on the details page', async ({ page }) => {
     await page.goto('/shrek-fiona')
+    await page.getByRole('link', { name: 'Details' }).click()
+    await expect(page).toHaveURL(/\/details$/)
 
     const body = page.locator('body')
     // Public site should show event details

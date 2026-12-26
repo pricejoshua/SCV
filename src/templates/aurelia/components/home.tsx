@@ -1,10 +1,8 @@
 import Image from 'next/image'
 import Link from 'next/link'
-import { formatDateStandard } from '~/app/utils/helpers'
 import { formatDaysToGo } from '~/lib/wedding-countdown'
 import { AureliaCoupleGallery, AureliaHeaderImage } from '~/templates/aurelia/components/media'
 import { AureliaNavbar } from '~/templates/aurelia/components/navbar'
-import { AureliaSections } from '~/templates/aurelia/components/sections'
 import type { TemplateSurfaceProps } from '~/templates/types'
 
 const headingFont = 'font-[family-name:var(--tpl-heading-font)]'
@@ -44,7 +42,7 @@ export function AureliaHome({ weddingData, path, introText }: Readonly<TemplateS
             {formatDaysToGo(weddingData.daysRemaining)}
           </p>
         )}
-        <AureliaNavbar path={path} isRsvpEnabled={website.isRsvpEnabled} />
+        <AureliaNavbar weddingData={weddingData} path={path} current='home' />
         {website.isRsvpEnabled && (
           <Link
             href={`${path}/rsvp`}
@@ -75,37 +73,6 @@ export function AureliaHome({ weddingData, path, introText }: Readonly<TemplateS
       ) : null}
 
       <AureliaCoupleGallery urls={website.coupleImageUrls} />
-
-      {weddingData.events.length > 0 && (
-        <section className='grid w-full max-w-4xl gap-8 sm:grid-cols-2'>
-          {weddingData.events.map((event) => (
-            <div
-              key={event.id}
-              className='flex flex-col items-center gap-3 rounded-[20px] border border-border bg-card px-8 py-10 text-center text-card-foreground'
-            >
-              <h3 className={`${headingFont} text-3xl text-primary italic`}>{event.name}</h3>
-              {!!event.date && (
-                <span className='text-muted-foreground text-sm uppercase tracking-[0.2em]'>
-                  {formatDateStandard(event.date)}
-                </span>
-              )}
-              {!!event.startTime && (
-                <span className='text-muted-foreground text-sm'>
-                  {event.startTime}
-                  {!!event.endTime && ` – ${event.endTime}`}
-                </span>
-              )}
-              {!!event.venue && (
-                <span className='text-foreground text-sm uppercase tracking-[0.18em]'>
-                  {event.venue}
-                </span>
-              )}
-            </div>
-          ))}
-        </section>
-      )}
-
-      <AureliaSections sections={weddingData.sections} />
 
       <section className='flex flex-col items-center gap-3 text-center'>
         <p className={`${headingFont} text-5xl text-foreground italic`}>

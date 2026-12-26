@@ -1,9 +1,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
-import { formatDateStandard } from '~/app/utils/helpers'
 import { ClassicCoupleGallery, ClassicHeaderImage } from '~/templates/classic/components/media'
 import { ClassicNavbar } from '~/templates/classic/components/navbar'
-import { ClassicSections } from '~/templates/classic/components/sections'
 import type { TemplateSurfaceProps } from '~/templates/types'
 
 export function ClassicHome({ weddingData, path, introText }: Readonly<TemplateSurfaceProps>) {
@@ -24,7 +22,7 @@ export function ClassicHome({ weddingData, path, introText }: Readonly<TemplateS
             {weddingData.daysRemaining} {weddingData.daysRemaining === 1 ? 'Day' : 'Days'} To Go!
           </p>
         )}
-        <ClassicNavbar path={path} isRsvpEnabled={website.isRsvpEnabled} />
+        <ClassicNavbar weddingData={weddingData} path={path} current='home' />
         {website.isRsvpEnabled && (
           <Link
             href={`${path}/rsvp`}
@@ -55,23 +53,6 @@ export function ClassicHome({ weddingData, path, introText }: Readonly<TemplateS
       ) : null}
 
       <ClassicCoupleGallery urls={website.coupleImageUrls} />
-
-      {weddingData.events.map((event) => (
-        <div key={event.id} className='flex flex-col gap-2'>
-          <h3 className='text-4xl tracking-widest'>{event.name.toLowerCase()}</h3>
-          {!!event.date && (
-            <span className='font-thin text-2xl'>{formatDateStandard(event.date)}</span>
-          )}
-          {!!event.startTime && (
-            <span className='font-thin text-2xl'>
-              {event.startTime}
-              {!!event.endTime && ` - ${event.endTime}`}
-            </span>
-          )}
-        </div>
-      ))}
-
-      <ClassicSections sections={weddingData.sections} />
 
       <div className='text-center'>
         <h2 className='border-black border-b px-5 pb-6 text-6xl'>
